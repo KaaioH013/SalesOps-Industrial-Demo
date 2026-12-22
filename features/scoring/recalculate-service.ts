@@ -13,7 +13,7 @@ import {
 } from "@/db/schema";
 import { buildOpportunityStalenessAlert, buildQuoteMarginAlert } from "@/lib/analytics/alerts";
 import { exponentialSmoothingForecast } from "@/lib/analytics/forecast";
-import { daysSinceActivity } from "@/lib/analytics/opportunity-risk";
+import { opportunityIdleTime } from "@/lib/analytics/opportunity-risk";
 import { calculateRfmScore } from "@/lib/analytics/rfm";
 import { averagePurchaseInterval, calculateRepurchaseScore } from "@/lib/analytics/repurchase";
 import { computePriorityScore } from "@/lib/analytics/scoring";
@@ -164,9 +164,7 @@ async function runRecalculateOrganizationScores(organizationId: string, now = ne
           opportunityId: opportunity.id,
           title: opportunity.title,
           customerId: opportunity.customerId,
-          daysSinceActivity: opportunity.lastActivityAt
-            ? Math.max(0, daysSinceActivity(opportunity.lastActivityAt, now))
-            : null,
+          ...opportunityIdleTime(opportunity, now),
         }),
       )
       .filter((alert) => alert !== null),

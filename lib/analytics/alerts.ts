@@ -1,4 +1,5 @@
 import { ATTENTION_DAYS, CRITICAL_DAYS } from "@/lib/analytics/alert-thresholds";
+import { daysAgo } from "@/lib/analytics/opportunity-risk";
 
 const oneDecimal = (bps: number) => (bps / 100).toFixed(1).replace(".", ",");
 
@@ -38,8 +39,10 @@ export function buildOpportunityStalenessAlert(input: {
   title: string;
   customerId: string;
   daysSinceActivity: number | null;
+  /** Dias desde a última atividade ou, sem nenhuma, desde a criação. */
+  idleDays: number;
 }): GeneratedAlert | null {
-  const days = input.daysSinceActivity ?? CRITICAL_DAYS;
+  const days = input.idleDays;
   if (days < ATTENTION_DAYS) return null;
 
   return {
@@ -48,7 +51,7 @@ export function buildOpportunityStalenessAlert(input: {
     title: `Oportunidade sem atividade: ${input.title}`,
     description:
       input.daysSinceActivity == null
-        ? "Nenhuma atividade registrada para esta oportunidade."
+        ? `Nenhuma atividade registrada; oportunidade criada ${daysAgo(days)}.`
         : `Sem atividade há ${days} dias.`,
     recommendation: "Definir próximo passo e realizar follow-up comercial.",
     customerId: input.customerId,

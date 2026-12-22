@@ -3,11 +3,12 @@ import { and, asc, desc, eq, like, or, type SQL } from "drizzle-orm";
 import {
   buildStalenessExplanation,
   daysInStage,
-  daysSinceActivity,
+  opportunityIdleTime,
   opportunityStaleness,
   weightedValue,
   type StalenessLevel,
 } from "@/lib/analytics/opportunity-risk";
+import { isClosedStage } from "@/lib/analytics/stage-probability";
 
 import { getDb } from "../client";
 import {
@@ -24,8 +25,6 @@ import type {
   OpportunityStage,
   ProfileRole,
 } from "../schema/enums";
-
-const isClosedStage = (stage: OpportunityStage) => stage === "ganho" || stage === "perdido";
 
 type OpportunityAccessParams = {
   organizationId: string;
@@ -118,9 +117,7 @@ export async function listOpportunities(
   const now = new Date();
 
   return rows.map(({ opportunity, customer, owner }) => {
-    const activityDays = opportunity.lastActivityAt
-      ? Math.max(0, daysSinceActivity(opportunity.lastActivityAt, now))
-      : null;
+    const { daysSinceActivity, idleDays } = opportunityIdleTime(opportunity, now);
 
     return {
       id: opportunity.id,
@@ -147,8 +144,8 @@ export async function listOpportunities(
         0,
         daysInStage(opportunity.stageChangedAt, now),
       ),
-      daysSinceActivity: activityDays,
-      staleness: opportunityStaleness(isClosedStage(opportunity.stage), activityDays),
+      daysSinceActivity,
+      staleness: opportunityStaleness(isClosedStage(opportunity.stage), idleDays),
     };
   });
 }
@@ -291,14 +288,12 @@ export async function getOpportunityDetail(
   ]);
 
   const now = new Date();
-  const activityDays = opportunity.lastActivityAt
-    ? Math.max(0, daysSinceActivity(opportunity.lastActivityAt, now))
-    : null;
+  const { daysSinceActivity, idleDays } = opportunityIdleTime(opportunity, now);
   const daysInStageCount = Math.max(
     0,
     daysInStage(opportunity.stageChangedAt, now),
   );
-  const staleness = opportunityStaleness(isClosedStage(opportunity.stage), activityDays);
+  const staleness = opportunityStaleness(isClosedStage(opportunity.stage), idleDays);
 
   const timelineActivities: OpportunityTimelineActivity[] = activityRows.map(
     ({ activity, owner: activityOwner }) => ({
@@ -363,12 +358,13 @@ export async function getOpportunityDetail(
     nextStep: opportunity.nextStep,
     lossReason: opportunity.lossReason,
     daysInStage: daysInStageCount,
-    daysSinceActivity: activityDays,
+    daysSinceActivity,
     staleness,
     riskExplanation: buildStalenessExplanation(
       staleness,
-      activityDays,
+      daysSinceActivity,
       daysInStageCount,
+      idleDays,
     ),
     stageChangedAt: opportunity.stageChangedAt,
     lastActivityAt: opportunity.lastActivityAt,

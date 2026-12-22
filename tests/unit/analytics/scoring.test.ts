@@ -86,6 +86,7 @@ describe("analytics scoring", () => {
         title: "Expansão",
         customerId: "customer-1",
         daysSinceActivity: 31,
+        idleDays: 31,
       }),
     ).toMatchObject({
       type: "opportunity_staleness",
