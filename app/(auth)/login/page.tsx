@@ -48,7 +48,7 @@ export default function LoginPage() {
 
     if (result?.error) {
       setAuthenticationError(
-        "Credenciais inválidas ou conta fora da allowlist demo.",
+        "Credenciais inválidas ou conta fora da demonstração.",
       );
       return;
     }
@@ -68,7 +68,7 @@ export default function LoginPage() {
             href="/"
           >
             <BrandLogo size={28} className="h-7 w-7" />
-            ← Voltar à landing
+            ← Voltar ao início
           </Link>
           <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
             Demo pública
@@ -87,11 +87,11 @@ export default function LoginPage() {
               Acesso controlado à demo
             </h1>
             <p className="mt-4 max-w-sm text-sm leading-6 text-blue-100/90">
-              Sem cadastro. Autenticação só com contas seed da allowlist.
+              Sem cadastro. Só entram as contas de demonstração.
             </p>
           </div>
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-blue-200/80">
-            AUTH / CREDENTIALS · RATE LIMITED
+            ACESSO POR SENHA · LIMITE DE TENTATIVAS
           </p>
         </aside>
 
@@ -111,7 +111,7 @@ export default function LoginPage() {
               Entrar na demo
             </h2>
             <p className="mt-2 text-sm leading-6 text-ink-muted">
-              Use apenas as contas seed abaixo.
+              Use uma das contas de demonstração.
             </p>
 
             <form

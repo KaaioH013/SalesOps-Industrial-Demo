@@ -16,19 +16,19 @@ export const DEMO_CREDENTIALS: Array<{
   {
     email: "admin@demo.local",
     password: "DemoAdmin!123",
-    role: "Admin",
-    label: "Acesso completo (recomendado para o tour)",
+    role: "Administrador",
+    label: "Acesso completo (recomendado para conhecer a demo)",
   },
   {
     email: "manager@demo.local",
     password: "DemoManager!123",
-    role: "Manager",
-    label: "Gestão comercial sem admin",
+    role: "Gerente",
+    label: "Gestão comercial, sem administração",
   },
   {
     email: "seller@demo.local",
     password: "DemoSeller!123",
-    role: "Seller",
+    role: "Vendedor",
     label: "Carteira restrita (sem custo/margem)",
   },
 ];

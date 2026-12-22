@@ -3,7 +3,7 @@ export const DEFAULT_LOSS_REASONS = [
   "Prazo de entrega",
   "Concorrência",
   "Projeto cancelado",
-  "Sem budget aprovado",
+  "Sem orçamento aprovado",
 ] as const;
 
 export function parseLossReasonsJson(value: string): string[] {

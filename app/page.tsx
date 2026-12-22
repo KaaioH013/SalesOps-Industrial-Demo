@@ -113,7 +113,7 @@ export default function LandingPage() {
               </div>
               <p className="mt-8 inline-flex max-w-md items-start gap-2 border border-white/15 bg-white/5 px-3 py-2 font-mono text-[11px] leading-5 tracking-wide text-blue-100">
                 <ShieldCheck aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                DADOS SINTÉTICOS · SEM CADASTRO PÚBLICO · ALLOWLIST ONLY
+                DADOS SINTÉTICOS · SEM CADASTRO PÚBLICO · SÓ CONTAS DEMO
               </p>
             </div>
 
@@ -131,8 +131,8 @@ export default function LandingPage() {
                   clientes, pipeline e insights.
                 </li>
                 <li>
-                  <span className="text-blue-300">03 —</span> Compare Seller (sem
-                  margem) vs Admin.
+                  <span className="text-blue-300">03 —</span> Compare o vendedor
+                  (sem margem) com o administrador.
                 </li>
               </ol>
             </aside>
@@ -215,9 +215,9 @@ export default function LandingPage() {
                 Como entrar
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-muted">
-                Não há auto-cadastro. Somente contas seed da allowlist autenticam.
+                Não há cadastro. Só entram as contas de demonstração.
                 {isDemoProfileSwitcherEnabled()
-                  ? " Use o Admin para o tour completo."
+                  ? " Use o administrador para ver tudo."
                   : " Credenciais de demonstração ficam no README do projeto."}
               </p>
             </div>
@@ -282,9 +282,9 @@ export default function LandingPage() {
             <ul className="mt-6 grid gap-0 border border-border sm:grid-cols-2">
               {[
                 "Dados e previsões são sintéticos — não representam empresas ou pessoas reais.",
-                "Sem criação de contas. Login restrito à allowlist demo + rate limit.",
+                "Sem criação de contas. Login restrito às contas demo, com limite de tentativas.",
                 "Ambiente de portfólio: não use para dados reais nem processos produtivos.",
-                "Sessões curtas, headers de segurança e RBAC no servidor (Seller sem custo/margem).",
+                "Sessões curtas, cabeçalhos de segurança e permissões aplicadas no servidor (vendedor sem custo nem margem).",
               ].map((text, i) => (
                 <li
                   key={text}
