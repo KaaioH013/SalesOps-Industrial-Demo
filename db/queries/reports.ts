@@ -1,4 +1,6 @@
-import { and, asc, desc, eq, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ne, type SQL } from "drizzle-orm";
+
+import { brazilDay } from "@/lib/dates";
 
 import { getDb } from "../client";
 import {
@@ -8,7 +10,12 @@ import {
   profiles,
   salesTerritories,
 } from "../schema";
-import type { OpportunityStage, OrderStatus, ProfileRole } from "../schema/enums";
+import type {
+  CustomerStatus,
+  OpportunityStage,
+  OrderStatus,
+  ProfileRole,
+} from "../schema/enums";
 import { presentOrderFinancials } from "./orders";
 
 export const REPORT_EXPORT_MAX_ROWS = 5000;
@@ -53,6 +60,12 @@ const STAGE_LABELS: Record<OpportunityStage, string> = {
   perdido: "Perdido",
 };
 
+const CUSTOMER_STATUS_LABELS: Record<CustomerStatus, string> = {
+  prospect: "Prospecto",
+  active: "Ativo",
+  inactive: "Inativo",
+};
+
 const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending: "Pendente",
   confirmed: "Confirmado",
@@ -83,9 +96,10 @@ function customerScopeConditions(
 
 function resolvePeriod(from?: Date, to?: Date) {
   const end = to ?? new Date();
+  const lastDay = brazilDay(end);
   const start =
     from ??
-    new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 11, 1));
+    new Date(Date.UTC(lastDay.getUTCFullYear(), lastDay.getUTCMonth() - 11, 1));
   return { from: start, to: end };
 }
 
@@ -167,7 +181,8 @@ export type CustomerReportRow = {
   id: string;
   tradeName: string;
   segment: string;
-  status: string;
+  status: CustomerStatus;
+  statusLabel: string;
   territoryName: string | null;
   sellerName: string | null;
   registeredAt: Date;
@@ -448,7 +463,12 @@ async function listCustomerReportRows(input: {
         orderedAt: orders.orderedAt,
       })
       .from(orders)
-      .where(eq(orders.organizationId, input.organizationId)),
+      .where(
+        and(
+          eq(orders.organizationId, input.organizationId),
+          ne(orders.status, "cancelled"),
+        ),
+      ),
   ]);
 
   const revenueByCustomer = new Map<string, { revenueCents: number; orders: number }>();
@@ -481,6 +501,7 @@ async function listCustomerReportRows(input: {
         tradeName: customer.tradeName,
         segment: customer.segment,
         status: customer.status,
+        statusLabel: CUSTOMER_STATUS_LABELS[customer.status],
         territoryName,
         sellerName,
         registeredAt: customer.registeredAt,
@@ -533,7 +554,12 @@ async function listTerritoryReportRows(input: {
       })
       .from(orders)
       .innerJoin(customers, eq(orders.customerId, customers.id))
-      .where(eq(orders.organizationId, input.organizationId)),
+      .where(
+        and(
+          eq(orders.organizationId, input.organizationId),
+          ne(orders.status, "cancelled"),
+        ),
+      ),
     db
       .select({ id: customers.id, territoryId: customers.territoryId })
       .from(customers)

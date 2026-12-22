@@ -120,10 +120,16 @@ export async function getProduct(
     .limit(1);
   const row = rows[0];
   if (!row) return null;
+  // A margem-alvo permite estimar o custo: segue a mesma restrição dele.
+  const hideSensitive = params.role === "seller";
 
   return {
     ...row.product,
-    family: row.family,
+    targetMarginBps: hideSensitive ? null : row.product.targetMarginBps,
+    family: {
+      ...row.family,
+      targetMarginBps: hideSensitive ? null : row.family.targetMarginBps,
+    },
     ...presentProductFinancials(row.product, params.role),
   };
 }

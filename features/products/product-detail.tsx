@@ -92,7 +92,9 @@ export function ProductDetail({
             <div>
               <dt className="text-slate-500">Meta da família</dt>
               <dd className="mt-1 font-medium text-slate-900">
-                {formatPercent(product.family.targetMarginBps / 10_000, 1)}
+                {product.family.targetMarginBps == null
+                  ? "—"
+                  : formatPercent(product.family.targetMarginBps / 10_000, 1)}
               </dd>
             </div>
           ) : null}

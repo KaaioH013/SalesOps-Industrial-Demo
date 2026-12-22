@@ -17,11 +17,13 @@ describe("generateFullSeedData", () => {
     expect(data.quoteItems).toHaveLength(FULL_SEED_VOLUMES.quoteItems);
     expect(data.opportunities).toHaveLength(FULL_SEED_VOLUMES.opportunities);
     expect(data.activities).toHaveLength(FULL_SEED_VOLUMES.activities);
-    expect(data.targets).toHaveLength(15);
+    expect(new Set(data.targets.map(t => t.period)).size).toBe(15);
+    expect(data.targets).toHaveLength(15 * 5 * 2);
   });
 
   it("é determinístico para a seed fixa 42", () => {
-    expect(generateFullSeedData()).toEqual(generateFullSeedData());
+    const referenceDate = new Date("2026-12-22T12:00:00Z");
+    expect(generateFullSeedData({ referenceDate })).toEqual(generateFullSeedData({ referenceDate }));
   });
 
   it("respeita o limite de clientes usado no smoke de CI", () => {
@@ -31,5 +33,12 @@ describe("generateFullSeedData", () => {
     expect(data.contacts).toHaveLength(18);
     expect(data.orders).toHaveLength(72);
     expect(data.orderItems).toHaveLength(144);
+  });
+
+  it.each([1, 2, 3, 10])("com %i cliente(s), toda oportunidade tem última atividade", (maxCustomers) => {
+    const data = generateFullSeedData({ maxCustomers });
+    for (const opportunity of data.opportunities) {
+      expect(opportunity.lastActivityAt!.getTime()).toBeGreaterThanOrEqual(opportunity.createdAt!.getTime());
+    }
   });
 });

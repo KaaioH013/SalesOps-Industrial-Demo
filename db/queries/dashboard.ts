@@ -1,4 +1,6 @@
-import { and, asc, eq, type SQL } from "drizzle-orm";
+import { and, asc, eq, ne, type SQL } from "drizzle-orm";
+
+import { brazilDay, daysSincePureDate } from "@/lib/dates";
 
 import { getDb } from "../client";
 import {
@@ -181,7 +183,7 @@ function monthKeys(from: Date, to: Date): string[] {
   const cursor = new Date(
     Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), 1),
   );
-  const last = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), 1));
+  const last = brazilDay(to);
 
   while (cursor <= last) {
     periods.push(monthKey(cursor));
@@ -235,8 +237,6 @@ export function aggregateDashboardRows({
   const lost = opportunityRows.filter(
     (opportunity) => opportunity.stage === "perdido",
   ).length;
-  const referenceTime = to.getTime();
-  const dayMs = 86_400_000;
 
   const monthlySeries = monthKeys(from, to).map((period) => {
     const monthlyOrders = orderRows.filter(
@@ -297,7 +297,7 @@ export function aggregateDashboardRows({
 
   const atRiskCustomers = customerRows.filter((customer) => {
     const daysSincePurchase = customer.lastPurchaseAt
-      ? (referenceTime - customer.lastPurchaseAt.getTime()) / dayMs
+      ? daysSincePureDate(customer.lastPurchaseAt, to)
       : Number.POSITIVE_INFINITY;
     return (
       (customer.inactivityRiskScore ?? 0) >= 70 || daysSincePurchase > 90
@@ -305,7 +305,7 @@ export function aggregateDashboardRows({
   }).length;
   const repurchaseCandidates = customerRows.filter((customer) => {
     const daysSincePurchase = customer.lastPurchaseAt
-      ? (referenceTime - customer.lastPurchaseAt.getTime()) / dayMs
+      ? daysSincePureDate(customer.lastPurchaseAt, to)
       : Number.POSITIVE_INFINITY;
     return (
       (customer.repurchaseScore ?? 0) >= 70 ||
@@ -447,9 +447,10 @@ export function aggregateDashboardRows({
 
 function resolvePeriod(from?: Date, to?: Date) {
   const end = to ?? new Date();
+  const lastDay = brazilDay(end);
   const start =
     from ??
-    new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 11, 1));
+    new Date(Date.UTC(lastDay.getUTCFullYear(), lastDay.getUTCMonth() - 11, 1));
   return { from: start, to: end };
 }
 
@@ -513,7 +514,12 @@ export async function getDashboardMetrics(
           salesTerritories,
           eq(customers.territoryId, salesTerritories.id),
         )
-        .where(eq(orders.organizationId, params.organizationId)),
+        .where(
+          and(
+            eq(orders.organizationId, params.organizationId),
+            ne(orders.status, "cancelled"),
+          ),
+        ),
       db
         .select({
           id: opportunities.id,
@@ -537,6 +543,10 @@ export async function getDashboardMetrics(
           and(
             eq(alerts.organizationId, params.organizationId),
             eq(alerts.status, "open"),
+            // Lista permitida: tipo novo de alerta não chega ao vendedor por engano.
+            params.role === "seller"
+              ? eq(alerts.type, "opportunity_staleness")
+              : undefined,
           ),
         )
         .orderBy(asc(alerts.createdAt)),
@@ -562,12 +572,15 @@ export async function getDashboardMetrics(
   const periods = new Set(monthKeys(period.from, period.to));
   const scopedTargets = allTargets.filter(
     (target) =>
+      // Não há meta por segmento: comparar com a meta total distorceria o %.
+      !params.segment &&
       periods.has(target.period) &&
       (!effectiveSellerId || target.sellerId === effectiveSellerId) &&
       (!params.territoryId || target.territoryId === params.territoryId),
   );
   const scopedAlerts = allAlerts.filter(
     (alert) =>
+      (params.role !== "seller" || !!alert.customerId) &&
       (!alert.customerId || customerIds.has(alert.customerId)) &&
       (!alert.opportunityId || opportunityIds.has(alert.opportunityId)),
   );

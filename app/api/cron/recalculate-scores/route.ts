@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getDb } from "@/db/client";
 import { organizations } from "@/db/schema";
-import { recalculateOrganizationScores } from "@/features/scoring/recalculate";
+import { recalculateOrganizationScores } from "@/features/scoring/recalculate-service";
 import { isCronAuthorized } from "@/lib/security/cron-auth";
 
 export async function GET(request: NextRequest) {

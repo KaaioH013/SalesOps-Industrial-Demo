@@ -22,12 +22,12 @@ Na operação comercial B2B, o contexto fica distribuído entre planilhas, ERP e
 
 | Experiência | O que demonstra |
 | --- | --- |
-| **Dashboard** | Indicadores, alertas e visão consolidada da carteira. |
-| **Clientes** | Contexto comercial, histórico e registro de atividades. |
+| **Dashboard** | Receita e margem contra a meta, funil, rankings e alertas. |
+| **Clientes** | Contexto comercial, histórico, scores calculados por regra e registro de atividades. |
 | **Pipeline** | Acompanhamento de oportunidades por etapa. |
 | **Cotações e pedidos** | Consulta do fluxo comercial. |
 | **Perfis** | Permissões de administrador, gerente e vendedor. |
-| **Relatórios** | Exportação dos dados demonstrativos. |
+| **Relatórios** | Exportação em CSV, dentro do escopo de cada perfil. |
 
 <table>
   <tr>
@@ -50,10 +50,10 @@ flowchart LR
 
 - **Interface:** Next.js, React e TypeScript.
 - **Dados:** Turso/libSQL e Drizzle ORM.
-- **Autenticação e autorização:** Auth.js; papéis e organização da sessão aplicados no servidor. O vendedor fica limitado à carteira e não recebe custo ou margem.
-- **Qualidade:** Vitest e Playwright. O fluxo E2E documentado cobre login, consulta de cliente e criação de atividade.
+- **Autenticação e autorização:** Auth.js; papéis e organização da sessão aplicados no servidor. O vendedor fica limitado à própria carteira e não recebe custo, margem nem alerta de margem.
+- **Qualidade:** Vitest e Playwright. Um teste percorre as respostas entregues ao vendedor (consultas, páginas e CSV) em busca de custo ou margem. O fluxo E2E cobre login, consulta de cliente e criação de atividade. O CI roda lint, tipos, testes e build.
 
-A base completa é determinística: **350 clientes, 2.500 pedidos e cerca de 5.000 itens sintéticos**. Estes números representam apenas o cenário de teste.
+A base completa é determinística para uma mesma data: **350 clientes, 2.500 pedidos e 5.000 itens sintéticos**, distribuídos nos 24 meses anteriores à execução. As metas vêm das premissas do próprio gerador (volume e ticket esperados), então ficar perto de 100% da meta é uma característica do cenário, não um resultado comercial.
 
 ### Decisão de arquitetura
 
@@ -74,9 +74,12 @@ Configure o banco local e segredos próprios no `.env`, conforme o [manual técn
 
 ```bash
 npm run db:migrate
-npm run db:seed
+npm run db:seed -- --full
+npm run db:score:demo
 npm run dev
 ```
+
+Sem `-- --full`, o seed cria só o conjunto mínimo do teste E2E, sem pedidos no dashboard.
 
 Abra `http://localhost:3000`. A página inicial é a landing de portfólio; o acesso à aplicação começa em `/login`. As [credenciais demo públicas](docs/portfolio/RUNBOOK.md#credenciais-demo) são exclusivas para o ambiente de demonstração.
 
@@ -89,7 +92,7 @@ npm run test
 npm run test:e2e
 ```
 
-Para executar o E2E, prepare o banco local e instale o Chromium do Playwright seguindo o [manual](docs/portfolio/RUNBOOK.md#qualidade-e-testes). Estas são instruções reproduzíveis, não uma declaração de que os testes foram executados nesta revisão de documentação.
+Para executar o E2E, prepare o banco local e instale o Chromium do Playwright seguindo o [manual](docs/portfolio/RUNBOOK.md#qualidade-e-testes). Lint, tipos, testes unitários e build também rodam no CI a cada pull request.
 
 ## Documentação
 

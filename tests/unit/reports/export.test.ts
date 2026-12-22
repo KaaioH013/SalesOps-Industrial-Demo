@@ -16,6 +16,37 @@ describe("csv helpers", () => {
 });
 
 describe("buildReportCsv", () => {
+  it("exporta o status do cliente em português", () => {
+    const csv = buildReportCsv(
+      {
+        type: "customers",
+        total: 1,
+        page: 1,
+        pageSize: 1,
+        totalPages: 1,
+        rows: [
+          {
+            id: "customer-1",
+            tradeName: "Cliente Demo",
+            segment: "Industrial",
+            status: "inactive",
+            statusLabel: "Inativo",
+            territoryName: "Sudeste",
+            sellerName: "Vendedor",
+            registeredAt: new Date("2026-01-15T12:00:00.000Z"),
+            lastPurchaseAt: null,
+            revenueCents: 0,
+            orders: 0,
+          },
+        ],
+      },
+      "admin",
+    );
+
+    expect(csv).toContain(",Inativo,");
+    expect(csv).not.toContain("inactive");
+  });
+
   it("remove custo e margem do CSV de pedidos para vendedor", () => {
     const csv = buildReportCsv(
       {

@@ -46,6 +46,10 @@ function money(cents: number) {
   return currency.format(cents / 100);
 }
 
+function targetDetail(cents: number) {
+  return cents > 0 ? `Meta ${money(cents)}` : "Sem meta para este recorte";
+}
+
 function percent(bps: number | null) {
   return bps == null ? "—" : `${(bps / 100).toFixed(1).replace(".", ",")}%`;
 }
@@ -359,7 +363,7 @@ export function DashboardWidgets({ metrics }: DashboardWidgetsProps) {
       >
         <KpiCard
           attainmentBps={metrics.revenue.attainmentBps}
-          detail={`Meta ${money(metrics.revenue.targetCents)}`}
+          detail={targetDetail(metrics.revenue.targetCents)}
           icon={CircleDollarSign}
           title="Receita"
           value={money(metrics.revenue.actualCents)}
@@ -367,7 +371,7 @@ export function DashboardWidgets({ metrics }: DashboardWidgetsProps) {
         {metrics.margin ? (
           <KpiCard
             attainmentBps={metrics.margin.attainmentBps}
-            detail={`Meta ${money(metrics.margin.targetCents)}`}
+            detail={targetDetail(metrics.margin.targetCents)}
             icon={BadgeDollarSign}
             title="Margem bruta"
             value={money(metrics.margin.actualCents)}

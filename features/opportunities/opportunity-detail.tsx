@@ -9,8 +9,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type { OpportunityDetail } from "@/db/queries/opportunities";
 import { opportunityStages, type OpportunityStage } from "@/db/schema/enums";
 import { moveOpportunityStage, updateOpportunityNextStep } from "@/features/pipeline/actions";
+import { isClosedStage } from "@/lib/analytics/stage-probability";
 import { formatBRL } from "@/lib/formatters/currency";
-import { formatDatePtBR } from "@/lib/formatters/date";
+import { formatDatePtBR, formatInstantPtBR } from "@/lib/formatters/date";
 import { cn } from "@/lib/utils";
 
 const STAGE_LABELS: Record<OpportunityStage, string> = {
@@ -23,7 +24,7 @@ const STAGE_LABELS: Record<OpportunityStage, string> = {
   perdido: "Perdido",
 };
 
-const STALENESS_LABELS: Record<OpportunityDetail["staleness"], string> = {
+const STALENESS_LABELS: Record<NonNullable<OpportunityDetail["staleness"]>, string> = {
   ok: "Em dia",
   attention: "Atenção",
   critical: "Crítico",
@@ -98,6 +99,8 @@ export function OpportunityDetailView({
   const [isEditingNextStep, setIsEditingNextStep] = useState(false);
   const [pendingStage, setPendingStage] = useState<OpportunityStage | null>(null);
   const [lossReason, setLossReason] = useState("");
+
+  const canEditNextStep = canEdit && !isClosedStage(opportunity.stage);
 
   const applyStageChange = (stage: OpportunityStage, reason?: string) => {
     setError(null);
@@ -188,17 +191,19 @@ export function OpportunityDetailView({
           </Link>
         </div>
 
-        <span
-          className={cn(
-            "inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold",
-            opportunity.staleness === "ok" && "bg-emerald-50 text-emerald-700",
-            opportunity.staleness === "attention" &&
-              "bg-amber-50 text-amber-700",
-            opportunity.staleness === "critical" && "bg-red-50 text-red-700",
-          )}
-        >
-          {STALENESS_LABELS[opportunity.staleness]}
-        </span>
+        {opportunity.staleness ? (
+          <span
+            className={cn(
+              "inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold",
+              opportunity.staleness === "ok" && "bg-emerald-50 text-emerald-700",
+              opportunity.staleness === "attention" &&
+                "bg-amber-50 text-amber-700",
+              opportunity.staleness === "critical" && "bg-red-50 text-red-700",
+            )}
+          >
+            {STALENESS_LABELS[opportunity.staleness]}
+          </span>
+        ) : null}
       </div>
 
       {error ? (
@@ -252,14 +257,14 @@ export function OpportunityDetailView({
             <p className="mt-3 text-xs text-slate-500">
               Última atividade:{" "}
               {opportunity.lastActivityAt
-                ? formatDatePtBR(opportunity.lastActivityAt)
+                ? formatInstantPtBR(opportunity.lastActivityAt)
                 : "Nenhuma registrada"}
             </p>
           </SectionCard>
 
           <SectionCard
             action={
-              canEdit && !isEditingNextStep ? (
+              canEditNextStep && !isEditingNextStep ? (
                 <button
                   className="text-xs font-medium text-blue-700 hover:text-blue-800"
                   onClick={() => {
@@ -274,7 +279,7 @@ export function OpportunityDetailView({
             }
             title="Próximo passo"
           >
-            {canEdit && isEditingNextStep ? (
+            {canEditNextStep && isEditingNextStep ? (
               <div className="space-y-3">
                 <textarea
                   className="min-h-24 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
@@ -366,7 +371,7 @@ export function OpportunityDetailView({
                   >
                     <span className="absolute -left-[5px] top-1.5 size-2 rounded-full bg-slate-400" />
                     <p className="text-xs text-slate-500">
-                      {formatDatePtBR(item.occurredAt)}
+                      {formatInstantPtBR(item.occurredAt)}
                     </p>
                     {item.kind === "activity" ? (
                       <>
@@ -434,13 +439,13 @@ export function OpportunityDetailView({
                   Estágio desde
                 </dt>
                 <dd className="mt-1 text-slate-800">
-                  {formatDatePtBR(opportunity.stageChangedAt)}
+                  {formatInstantPtBR(opportunity.stageChangedAt)}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs font-medium text-slate-500">Criada em</dt>
                 <dd className="mt-1 text-slate-800">
-                  {formatDatePtBR(opportunity.createdAt)}
+                  {formatInstantPtBR(opportunity.createdAt)}
                 </dd>
               </div>
               {opportunity.closedAt ? (
@@ -449,7 +454,7 @@ export function OpportunityDetailView({
                     Fechada em
                   </dt>
                   <dd className="mt-1 text-slate-800">
-                    {formatDatePtBR(opportunity.closedAt)}
+                    {formatInstantPtBR(opportunity.closedAt)}
                   </dd>
                 </div>
               ) : null}

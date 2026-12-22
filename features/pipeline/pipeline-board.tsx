@@ -13,6 +13,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import type { OpportunityListRow } from "@/db/queries/opportunities";
 import { opportunityStages, type OpportunityStage } from "@/db/schema/enums";
+import { stageFields } from "@/lib/analytics/stage-probability";
 import { formatBRL } from "@/lib/formatters/currency";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +30,7 @@ const STAGE_LABELS: Record<OpportunityStage, string> = {
   perdido: "Perdido",
 };
 
-const STALENESS_LABELS: Record<OpportunityListRow["staleness"], string> = {
+const STALENESS_LABELS: Record<NonNullable<OpportunityListRow["staleness"]>, string> = {
   ok: "Em dia",
   attention: "Atenção",
   critical: "Crítico",
@@ -50,6 +51,8 @@ function StalenessBadge({
 }: {
   staleness: OpportunityListRow["staleness"];
 }) {
+  if (!staleness) return null;
+
   return (
     <span
       className={cn(
@@ -84,17 +87,21 @@ export function PipelineBoard({ rows, query }: PipelineBoardProps) {
         lossReason?: string;
       },
     ) =>
-      current.map((row) =>
-        row.id === update.id
-          ? {
-              ...row,
-              stage: update.stage,
-              daysInStage: 0,
-              lossReason:
-                update.stage === "perdido" ? update.lossReason ?? null : null,
-            }
-          : row,
-      ),
+      current.map((row) => {
+        if (row.id !== update.id) return row;
+        const fields = stageFields(update.stage, row);
+        return {
+          ...row,
+          ...fields,
+          stage: update.stage,
+          weightedValueCents: Math.round(
+            (row.estimatedValueCents * fields.probability) / 100,
+          ),
+          daysInStage: 0,
+          lossReason:
+            update.stage === "perdido" ? update.lossReason ?? null : null,
+        };
+      }),
   );
 
   const rowsByStage = useMemo(

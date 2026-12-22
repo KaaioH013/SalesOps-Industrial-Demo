@@ -81,11 +81,20 @@ As migrations e o seed atuam no banco indicado por `TURSO_DATABASE_URL`.
 
 `npm run db:seed` cria o conjunto mínimo, suficiente para navegar e executar o
 teste E2E. O seed completo é determinístico (seed `42`) e cria 350 clientes,
-2.500 pedidos e cerca de 5.000 itens:
+2.500 pedidos e 5.000 itens, com datas relativas ao dia da execução:
 
 ```bash
 npm run db:seed -- --full
+npm run db:score:demo
 ```
+
+`db:score:demo` calcula scores e alertas e só aceita banco local (`file:`). No
+Turso, use o cron `/api/cron/recalculate-scores`. Para reproduzir uma data,
+defina `DEMO_SEED_DATE=AAAA-MM-DD` nos dois comandos.
+
+As datas não avançam sozinhas. Na medição desta base, a parcela de clientes em
+risco passa de 20% na carga para 25% após 14 dias e 40% após 30 dias. O seed
+apaga e recria os dados da organização demo, inclusive o que visitantes criaram.
 
 Para um smoke test menor do gerador completo:
 
@@ -114,6 +123,7 @@ Essas credenciais são públicas e servem somente para a demonstração.
 | `CRON_SECRET`           | Sim         | Protege `GET /api/cron/recalculate-scores` |
 | `DEMO_PROFILE_SWITCHER` | Não         | Reserva a opção de troca de perfil demo |
 | `FULL_SEED_MAX_CUSTOMERS` | Não       | Limita clientes somente no seed completo |
+| `DEMO_SEED_DATE`        | Não         | Fixa a data-base do seed (`AAAA-MM-DD`) |
 | `PLAYWRIGHT_BASE_URL`   | Não         | Alvo E2E; padrão `http://localhost:3000` |
 
 Use segredos diferentes, longos e aleatórios em produção. Nunca envie `.env`
@@ -155,7 +165,7 @@ npm run test:e2e
 
 1. Crie o banco Turso e guarde a URL e o token.
 2. Aponte o `.env` local para o Turso e execute `npm run db:migrate`.
-3. Execute `npm run db:seed` ou `npm run db:seed -- --full` uma única vez.
+3. Execute `npm run db:seed -- --full` e repita quando a demonstração ficar desatualizada.
 4. Importe o repositório na Vercel.
 5. Cadastre `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `AUTH_SECRET`,
    `CRON_SECRET` e `DEMO_PROFILE_SWITCHER=false` no projeto Vercel.
@@ -195,3 +205,5 @@ direta de Supabase em um sistema com dados reais.
 | `npm run db:migrate`        | Aplica migrations |
 | `npm run db:seed`           | Carrega o seed mínimo |
 | `npm run db:seed -- --full` | Carrega o seed completo |
+| `npm run db:score:demo`     | Calcula scores e alertas na base local |
+| `npm run capture:portfolio` | Gera as capturas do portfólio |

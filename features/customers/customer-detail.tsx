@@ -5,6 +5,8 @@ import type { getCustomer360 } from "@/db/queries/customers";
 import type {
   ActivityStatus,
   ActivityType,
+  AlertSeverity,
+  AlertStatus,
   CustomerSize,
   CustomerStatus,
   OpportunityStage,
@@ -12,7 +14,7 @@ import type {
   QuoteStatus,
 } from "@/db/schema/enums";
 import { formatBRL } from "@/lib/formatters/currency";
-import { formatDatePtBR } from "@/lib/formatters/date";
+import { formatDatePtBR, formatInstantPtBR } from "@/lib/formatters/date";
 import { formatPercent } from "@/lib/formatters/percent";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +34,18 @@ const STATUS_LABELS: Record<CustomerStatus, string> = {
   prospect: "Prospecto",
   active: "Ativo",
   inactive: "Inativo",
+};
+
+const ALERT_SEVERITY_LABELS: Record<AlertSeverity, string> = {
+  info: "Informativo",
+  warning: "Atenção",
+  critical: "Crítico",
+};
+
+const ALERT_STATUS_LABELS: Record<AlertStatus, string> = {
+  open: "Em aberto",
+  resolved: "Resolvido",
+  dismissed: "Descartado",
 };
 
 const SIZE_LABELS: Record<CustomerSize, string> = {
@@ -183,16 +197,19 @@ function SimpleTable({
   );
 }
 
-function computeFinancialSummary(
+export function computeFinancialSummary(
   customer: Customer360View,
   showMargin: boolean,
 ) {
-  const totalRevenueCents = customer.orders.reduce(
+  const validOrders = customer.orders.filter(
+    (order) => order.status !== "cancelled",
+  );
+  const totalRevenueCents = validOrders.reduce(
     (sum, order) => sum + order.revenueCents,
     0,
   );
   const totalCostCents = showMargin
-    ? customer.orders.reduce((sum, order) => sum + (order.costCents ?? 0), 0)
+    ? validOrders.reduce((sum, order) => sum + (order.costCents ?? 0), 0)
     : 0;
   const grossMarginBps =
     showMargin && totalRevenueCents > 0
@@ -232,8 +249,8 @@ type ScoreFields = {
 type AlertItem = {
   id: string;
   title: string;
-  severity: string;
-  status: string;
+  severity: AlertSeverity;
+  status: AlertStatus;
 };
 
 function hasScoreFields(
@@ -449,7 +466,7 @@ export function CustomerDetail({ customer, showMargin }: CustomerDetailProps) {
                   <span key="number" className="font-medium text-slate-900">
                     {quote.number}
                   </span>,
-                  formatDatePtBR(quote.createdAt),
+                  formatInstantPtBR(quote.createdAt),
                   formatDatePtBR(quote.validUntil),
                   QUOTE_STATUS_LABELS[quote.status],
                   quote.totalCents > 0
@@ -481,7 +498,7 @@ export function CustomerDetail({ customer, showMargin }: CustomerDetailProps) {
                 opp.estimatedValueCents > 0
                   ? formatBRL(opp.estimatedValueCents / 100)
                   : "—",
-                opp.probability > 0 ? `${opp.probability}%` : "—",
+                `${opp.probability}%`,
                 opp.expectedCloseAt
                   ? formatDatePtBR(opp.expectedCloseAt)
                   : "—",
@@ -500,7 +517,7 @@ export function CustomerDetail({ customer, showMargin }: CustomerDetailProps) {
                 </span>,
                 ACTIVITY_TYPE_LABELS[activity.type],
                 ACTIVITY_STATUS_LABELS[activity.status],
-                formatDatePtBR(activity.scheduledAt),
+                formatInstantPtBR(activity.scheduledAt),
               ])}
             />
           </SectionCard>
@@ -554,7 +571,8 @@ export function CustomerDetail({ customer, showMargin }: CustomerDetailProps) {
                   <li key={alert.id} className="py-3 first:pt-0 last:pb-0">
                     <p className="font-medium text-slate-900">{alert.title}</p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {alert.severity} · {alert.status}
+                      {ALERT_SEVERITY_LABELS[alert.severity]} ·{" "}
+                      {ALERT_STATUS_LABELS[alert.status]}
                     </p>
                   </li>
                 ))}

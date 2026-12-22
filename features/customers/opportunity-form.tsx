@@ -2,9 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
+import { isClosedStage, STAGE_PROBABILITY } from "@/lib/analytics/stage-probability";
 import {
   createOpportunitySchema,
   type CreateOpportunityInput,
@@ -23,10 +24,12 @@ export function OpportunityForm({ customerId }: { customerId: string }) {
     message: string;
   } | null>(null);
   const {
+    control,
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
     reset,
+    setValue,
   } = useForm<CreateOpportunityInput, unknown, OpportunityFormValues>({
     resolver: zodResolver(createOpportunitySchema),
     defaultValues: {
@@ -35,12 +38,15 @@ export function OpportunityForm({ customerId }: { customerId: string }) {
       stage: "novo",
       source: "",
       estimatedValueCents: 0,
-      probability: 0,
+      probability: STAGE_PROBABILITY.novo.typical,
       expectedCloseAt: "",
       priority: "medium",
       nextStep: "",
     },
   });
+
+  const stage = useWatch({ control, name: "stage" }) ?? "novo";
+  const probability = STAGE_PROBABILITY[stage];
 
   const onSubmit = async (values: OpportunityFormValues) => {
     setFeedback(null);
@@ -53,7 +59,7 @@ export function OpportunityForm({ customerId }: { customerId: string }) {
         stage: "novo",
         source: "",
         estimatedValueCents: 0,
-        probability: 0,
+        probability: STAGE_PROBABILITY.novo.typical,
         expectedCloseAt: "",
         priority: "medium",
         nextStep: "",
@@ -93,7 +99,17 @@ export function OpportunityForm({ customerId }: { customerId: string }) {
 
         <label className="text-sm text-slate-700">
           Estágio
-          <select className={FIELD_CLASS} {...register("stage")}>
+          <select
+            className={FIELD_CLASS}
+            {...register("stage", {
+              onChange: ({ target }) =>
+                setValue(
+                  "probability",
+                  STAGE_PROBABILITY[target.value as typeof stage].typical,
+                  { shouldValidate: true },
+                ),
+            })}
+          >
             <option value="novo">Novo</option>
             <option value="qualificacao">Qualificação</option>
             <option value="diagnostico">Diagnóstico</option>
@@ -135,8 +151,8 @@ export function OpportunityForm({ customerId }: { customerId: string }) {
           Probabilidade (%)
           <input
             className={FIELD_CLASS}
-            max="100"
-            min="0"
+            max={probability.max}
+            min={probability.min}
             type="number"
             {...register("probability", { valueAsNumber: true })}
           />
@@ -161,13 +177,15 @@ export function OpportunityForm({ customerId }: { customerId: string }) {
           <input className={FIELD_CLASS} {...register("source")} />
         </label>
 
-        <label className="text-sm text-slate-700 sm:col-span-2">
-          Próximo passo
-          <textarea
-            className={`${FIELD_CLASS} min-h-20 py-2`}
-            {...register("nextStep")}
-          />
-        </label>
+        {isClosedStage(stage) ? null : (
+          <label className="text-sm text-slate-700 sm:col-span-2">
+            Próximo passo
+            <textarea
+              className={`${FIELD_CLASS} min-h-20 py-2`}
+              {...register("nextStep")}
+            />
+          </label>
+        )}
 
         <div className="flex items-center gap-3 sm:col-span-2">
           <button

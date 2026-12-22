@@ -74,6 +74,7 @@ describe("analytics scoring", () => {
     ).toMatchObject({
       type: "quote_margin",
       severity: "critical",
+      description: "Margem de 15,0%, 15,0 p.p. abaixo da meta.",
       opportunityId: null,
     });
   });
@@ -85,6 +86,7 @@ describe("analytics scoring", () => {
         title: "Expansão",
         customerId: "customer-1",
         daysSinceActivity: 31,
+        idleDays: 31,
       }),
     ).toMatchObject({
       type: "opportunity_staleness",

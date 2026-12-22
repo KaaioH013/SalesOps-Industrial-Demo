@@ -18,7 +18,8 @@ export type InsightsData = {
   repurchase: InsightItem[];
   inactivity: InsightItem[];
   opportunityRisk: InsightItem[];
-  marginRisk: InsightItem[];
+  /** Nulo para quem não pode ver margem: a tela omite o bloco. */
+  marginRisk: InsightItem[] | null;
 };
 
 function scoreFactors(explanations: Record<string, unknown>): string[] {
@@ -135,7 +136,7 @@ export async function getInsights(params: {
       .map(toAlertInsight),
     marginRisk:
       params.role === "seller"
-        ? []
+        ? null
         : scopedAlerts
             .filter((alert) => alert.type === "quote_margin")
             .slice(0, 5)
