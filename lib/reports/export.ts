@@ -89,7 +89,7 @@ export function buildReportCsv(result: ReportResult, role: Role): string {
     const rows = result.rows.map((row) => [
       row.tradeName,
       row.segment,
-      row.status,
+      row.statusLabel,
       row.territoryName ?? "",
       row.sellerName ?? "",
       formatDatePtBR(row.registeredAt),

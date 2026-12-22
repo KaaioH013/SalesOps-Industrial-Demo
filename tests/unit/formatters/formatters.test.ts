@@ -31,6 +31,19 @@ describe("formatDatePtBR", () => {
   it("formats ISO date strings", () => {
     expect(formatDatePtBR("2024-03-15")).toBe("15/03/2024");
   });
+
+  it("mostra o mesmo dia no servidor e no navegador, em qualquer fuso", () => {
+    const previous = process.env.TZ;
+    try {
+      for (const timeZone of ["UTC", "America/Sao_Paulo", "Asia/Tokyo"]) {
+        process.env.TZ = timeZone;
+        expect(formatDatePtBR(new Date("2026-12-22T00:00:00Z"))).toBe("22/12/2026");
+      }
+    } finally {
+      if (previous === undefined) delete process.env.TZ;
+      else process.env.TZ = previous;
+    }
+  });
 });
 
 describe("formatPercent", () => {
