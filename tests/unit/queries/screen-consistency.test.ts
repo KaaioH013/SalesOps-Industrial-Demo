@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { getDashboardMetrics } from "@/db/queries/dashboard";
+import { getInsights } from "@/db/queries/insights";
 import { getOpportunityDetail, listOpportunities } from "@/db/queries/opportunities";
 import { listQuotes } from "@/db/queries/quotes";
 import { alerts, customerScores, forecastSnapshots, orders } from "@/db/schema";
@@ -48,11 +49,21 @@ describe("alertas", () => {
       severity: "warning",
       title: "Alerta geral da operação",
       description: "Sem cliente nem oportunidade.",
+      // O mais recente: Insights mostra só os cinco primeiros.
+      createdAt: new Date(to.getTime() + 60_000),
     });
-    const ids = async (scope: typeof admin | typeof seller) =>
-      (await getDashboardMetrics({ ...scope, to })).alerts.map((alert) => alert.id);
-    expect(await ids(admin)).toContain(id);
-    expect(await ids(seller)).not.toContain(id);
+    const screens = {
+      dashboard: async (scope: typeof admin | typeof seller) =>
+        (await getDashboardMetrics({ ...scope, to })).alerts,
+      insights: async (scope: typeof admin | typeof seller) =>
+        (await getInsights(scope)).opportunityRisk,
+    };
+    for (const [screen, read] of Object.entries(screens)) {
+      const ids = async (scope: typeof admin | typeof seller) =>
+        (await read(scope)).map((item) => item.id);
+      expect(await ids(admin), screen).toContain(id);
+      expect(await ids(seller), screen).not.toContain(id);
+    }
     await database.db.delete(alerts).where(eq(alerts.id, id));
   });
 });
