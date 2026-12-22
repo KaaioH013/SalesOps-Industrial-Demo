@@ -51,12 +51,15 @@ A base sintética é gerada em relação à data de execução. Os testes a recr
 - prospecto não tem pedido, e o território corresponde ao estado do cliente;
 - o andamento do pedido combina com a idade: há pedidos em cada status, o do próprio dia não foi enviado e nenhum com mais de 40 dias continua em andamento;
 - a última atividade e o alerta de inatividade da oportunidade saem das atividades registradas, e nenhuma foi concluída antes de a oportunidade existir;
+- a probabilidade da oportunidade aberta cresce com o estágio, e só negócio ganho ou perdido tem 100% ou 0%;
 - oportunidade e cotação ganhas têm pedido do mesmo cliente e do mesmo valor.
 
 Outras regras são testadas em uma data só:
 
 - pedido cancelado não conta como receita no dashboard, na lista de clientes, no resumo do cliente e nos relatórios de clientes e territórios, nem entra nos scores;
 - com filtro de território, a receita é comparada com a meta do território; com filtro de segmento, que não tem meta, o percentual não aparece.
+
+As faixas de probabilidade por estágio são premissas da demonstração, não taxas de conversão medidas. O formulário e a mudança de estágio usam as mesmas faixas.
 
 As metas são calculadas pelas premissas do gerador, não por vendas reais. Por isso o percentual da meta ilustra a tela e não mede desempenho.
 

@@ -93,7 +93,7 @@ Turso, use o cron `/api/cron/recalculate-scores`. Para reproduzir uma data,
 defina `DEMO_SEED_DATE=AAAA-MM-DD` nos dois comandos.
 
 As datas não avançam sozinhas. Na medição desta base, a parcela de clientes em
-risco passa de 20% na carga para 25% após 14 dias e 41% após 30 dias. O seed
+risco passa de 20% na carga para 25% após 14 dias e 40% após 30 dias. O seed
 apaga e recria os dados da organização demo, inclusive o que visitantes criaram.
 
 Para um smoke test menor do gerador completo:
