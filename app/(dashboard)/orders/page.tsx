@@ -24,7 +24,7 @@ export default async function OrdersPage({
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Pedidos</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Pedidos confirmados e acompanhamento de entrega.
+          Pedidos e acompanhamento de entrega.
         </p>
       </div>
       <OrderTable
