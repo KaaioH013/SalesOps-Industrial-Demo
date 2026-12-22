@@ -17,7 +17,7 @@ import { daysSinceActivity } from "@/lib/analytics/opportunity-risk";
 import { calculateRfmScore } from "@/lib/analytics/rfm";
 import { averagePurchaseInterval, calculateRepurchaseScore } from "@/lib/analytics/repurchase";
 import { computePriorityScore } from "@/lib/analytics/scoring";
-import { brazilDay, DAY_MS } from "@/lib/dates";
+import { brazilDay, daysSincePureDate } from "@/lib/dates";
 import {
   releaseLock,
   tryAcquireLock,
@@ -113,7 +113,7 @@ async function runRecalculateOrganizationScores(organizationId: string, now = ne
       customer.lastPurchaseAt,
     );
     const daysSinceLastPurchase = latestPurchase
-      ? Math.max(0, Math.floor((brazilDay(now).getTime() - latestPurchase.getTime()) / DAY_MS))
+      ? daysSincePureDate(latestPurchase, now)
       : null;
     const revenueCents = customerOrders.reduce((sum, order) => sum + order.revenueCents, 0);
     const rfm = calculateRfmScore({

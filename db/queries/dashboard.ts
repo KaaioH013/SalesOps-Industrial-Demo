@@ -1,6 +1,6 @@
 import { and, asc, eq, ne, type SQL } from "drizzle-orm";
 
-import { brazilDay } from "@/lib/dates";
+import { brazilDay, daysSincePureDate } from "@/lib/dates";
 
 import { getDb } from "../client";
 import {
@@ -237,8 +237,6 @@ export function aggregateDashboardRows({
   const lost = opportunityRows.filter(
     (opportunity) => opportunity.stage === "perdido",
   ).length;
-  const referenceTime = to.getTime();
-  const dayMs = 86_400_000;
 
   const monthlySeries = monthKeys(from, to).map((period) => {
     const monthlyOrders = orderRows.filter(
@@ -299,7 +297,7 @@ export function aggregateDashboardRows({
 
   const atRiskCustomers = customerRows.filter((customer) => {
     const daysSincePurchase = customer.lastPurchaseAt
-      ? (referenceTime - customer.lastPurchaseAt.getTime()) / dayMs
+      ? daysSincePureDate(customer.lastPurchaseAt, to)
       : Number.POSITIVE_INFINITY;
     return (
       (customer.inactivityRiskScore ?? 0) >= 70 || daysSincePurchase > 90
@@ -307,7 +305,7 @@ export function aggregateDashboardRows({
   }).length;
   const repurchaseCandidates = customerRows.filter((customer) => {
     const daysSincePurchase = customer.lastPurchaseAt
-      ? (referenceTime - customer.lastPurchaseAt.getTime()) / dayMs
+      ? daysSincePureDate(customer.lastPurchaseAt, to)
       : Number.POSITIVE_INFINITY;
     return (
       (customer.repurchaseScore ?? 0) >= 70 ||

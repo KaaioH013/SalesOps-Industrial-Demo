@@ -100,4 +100,29 @@ describe("aggregateDashboardRows", () => {
     expect(result.revenue.actualCents).toBe(100_000);
     expect(result.customerPareto).toHaveLength(1);
   });
+
+  it("conta os dias desde a última compra pelo dia do Brasil", () => {
+    const countAt = (lastPurchase: string, now: string) => {
+      const { atRiskCustomers, repurchaseCandidates } = aggregateDashboardRows({
+        ...baseRows,
+        to: new Date(now),
+        customers: [{
+          ...baseRows.customers[0]!,
+          lastPurchaseAt: new Date(`${lastPurchase}T00:00:00Z`),
+          inactivityRiskScore: null,
+          repurchaseScore: null,
+        }],
+      });
+      return { atRiskCustomers, repurchaseCandidates };
+    };
+    // 05/01/2027 no Brasil: 90 dias depois de 07/10, às 20h59 e às 22h.
+    for (const now of ["2027-01-05T23:59:00Z", "2027-01-06T01:00:00Z"]) {
+      expect(countAt("2026-10-07", now), now).toEqual({ atRiskCustomers: 0, repurchaseCandidates: 1 });
+      // 180 dias ainda é janela de recompra; 29 dias ainda não é.
+      expect(countAt("2026-07-09", now).repurchaseCandidates, now).toBe(1);
+      expect(countAt("2026-12-07", now).repurchaseCandidates, now).toBe(0);
+    }
+    // Meia-noite e meia do dia 06/01: 91 dias.
+    expect(countAt("2026-10-07", "2027-01-06T03:30:00Z").atRiskCustomers).toBe(1);
+  });
 });

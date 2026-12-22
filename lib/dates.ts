@@ -32,6 +32,11 @@ export function brazilDaysBetween(from: Date, to: Date): number {
   return Math.round((brazilDay(to).getTime() - brazilDay(from).getTime()) / DAY_MS);
 }
 
+/** Dias desde uma data pura, como a última compra, até o dia do Brasil em `now`. */
+export function daysSincePureDate(date: Date, now: Date): number {
+  return Math.max(0, Math.floor((brazilDay(now).getTime() - date.getTime()) / DAY_MS));
+}
+
 /** Converte "AAAA-MM-DDTHH:mm", como envia o datetime-local, em instante. */
 export function parseBrazilDateTime(value: string): Date {
   const asUtc = new Date(`${value}Z`);
