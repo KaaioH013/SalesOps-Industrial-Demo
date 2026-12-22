@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type { OpportunityDetail } from "@/db/queries/opportunities";
 import { opportunityStages, type OpportunityStage } from "@/db/schema/enums";
 import { moveOpportunityStage, updateOpportunityNextStep } from "@/features/pipeline/actions";
+import { isClosedStage } from "@/lib/analytics/stage-probability";
 import { formatBRL } from "@/lib/formatters/currency";
 import { formatDatePtBR, formatInstantPtBR } from "@/lib/formatters/date";
 import { cn } from "@/lib/utils";
@@ -98,6 +99,8 @@ export function OpportunityDetailView({
   const [isEditingNextStep, setIsEditingNextStep] = useState(false);
   const [pendingStage, setPendingStage] = useState<OpportunityStage | null>(null);
   const [lossReason, setLossReason] = useState("");
+
+  const canEditNextStep = canEdit && !isClosedStage(opportunity.stage);
 
   const applyStageChange = (stage: OpportunityStage, reason?: string) => {
     setError(null);
@@ -261,7 +264,7 @@ export function OpportunityDetailView({
 
           <SectionCard
             action={
-              canEdit && !isEditingNextStep ? (
+              canEditNextStep && !isEditingNextStep ? (
                 <button
                   className="text-xs font-medium text-blue-700 hover:text-blue-800"
                   onClick={() => {
@@ -276,7 +279,7 @@ export function OpportunityDetailView({
             }
             title="Próximo passo"
           >
-            {canEdit && isEditingNextStep ? (
+            {canEditNextStep && isEditingNextStep ? (
               <div className="space-y-3">
                 <textarea
                   className="min-h-24 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"

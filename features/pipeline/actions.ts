@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
 import { auditEvents, opportunities } from "@/db/schema";
 import type { ProfileRole } from "@/db/schema/enums";
+import { isClosedStage, stageFields } from "@/lib/analytics/stage-probability";
 import { auth } from "@/lib/auth/auth";
 import {
   moveOpportunityStageSchema,
@@ -34,7 +35,7 @@ export async function moveOpportunityStage(
   }
 
   const current = await getDb().query.opportunities.findFirst({
-    columns: { id: true, stage: true },
+    columns: { id: true, stage: true, probability: true, nextStep: true },
     where: and(...conditions),
   });
 
@@ -43,16 +44,16 @@ export async function moveOpportunityStage(
   }
 
   const occurredAt = new Date();
-  const isClosed = data.stage === "ganho" || data.stage === "perdido";
 
   await getDb().transaction(async (tx) => {
     await tx
       .update(opportunities)
       .set({
         stage: data.stage,
+        ...stageFields(data.stage, current),
         stageChangedAt: occurredAt,
         lossReason: data.lossReason ?? null,
-        closedAt: isClosed ? occurredAt : null,
+        closedAt: isClosedStage(data.stage) ? occurredAt : null,
         updatedAt: occurredAt,
       })
       .where(and(...conditions));
@@ -114,12 +115,16 @@ export async function updateOpportunityNextStep(
     session.user.id,
   );
   const current = await getDb().query.opportunities.findFirst({
-    columns: { id: true },
+    columns: { id: true, stage: true },
     where: and(...conditions),
   });
 
   if (!current) {
     throw new Error("Não encontrado");
+  }
+
+  if (isClosedStage(current.stage)) {
+    throw new Error("Oportunidade encerrada não tem próximo passo");
   }
 
   const occurredAt = new Date();

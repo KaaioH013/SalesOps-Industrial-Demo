@@ -20,3 +20,20 @@ export const STAGE_PROBABILITY: Record<
 
 export const isClosedStage = (stage: OpportunityStage) =>
   stage === "ganho" || stage === "perdido";
+
+/**
+ * O que muda na oportunidade ao entrar em um estágio: a probabilidade vai para
+ * a do estágio, se a atual estiver fora da faixa, e negócio encerrado não tem
+ * próximo passo.
+ */
+export function stageFields(
+  stage: OpportunityStage,
+  current: { probability: number; nextStep: string | null },
+) {
+  const { min, typical, max } = STAGE_PROBABILITY[stage];
+  return {
+    probability:
+      current.probability >= min && current.probability <= max ? current.probability : typical,
+    nextStep: isClosedStage(stage) ? null : current.nextStep,
+  };
+}

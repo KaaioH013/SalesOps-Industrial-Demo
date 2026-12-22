@@ -445,7 +445,6 @@ async function seedMinimal() {
         productId: productIds[2],
         productFamilyId: familyIds.automation,
         priority: "low",
-        nextStep: "Acompanhar implantação.",
         stageChangedAt: daysFromBase(-20),
         lastActivityAt: daysFromBase(-15),
         closedAt: daysFromBase(-20),
