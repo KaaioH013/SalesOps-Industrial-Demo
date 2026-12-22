@@ -4,7 +4,7 @@ import {
   buildStalenessExplanation,
   daysInStage,
   daysSinceActivity,
-  stalenessLevel,
+  opportunityStaleness,
   weightedValue,
   type StalenessLevel,
 } from "@/lib/analytics/opportunity-risk";
@@ -24,6 +24,8 @@ import type {
   OpportunityStage,
   ProfileRole,
 } from "../schema/enums";
+
+const isClosedStage = (stage: OpportunityStage) => stage === "ganho" || stage === "perdido";
 
 type OpportunityAccessParams = {
   organizationId: string;
@@ -74,7 +76,7 @@ export type OpportunityListRow = {
   lossReason: string | null;
   daysInStage: number;
   daysSinceActivity: number | null;
-  staleness: StalenessLevel;
+  staleness: StalenessLevel | null;
 };
 
 export async function listOpportunities(
@@ -146,7 +148,7 @@ export async function listOpportunities(
         daysInStage(opportunity.stageChangedAt, now),
       ),
       daysSinceActivity: activityDays,
-      staleness: activityDays == null ? "critical" : stalenessLevel(activityDays),
+      staleness: opportunityStaleness(isClosedStage(opportunity.stage), activityDays),
     };
   });
 }
@@ -192,7 +194,7 @@ export type OpportunityDetail = {
   lossReason: string | null;
   daysInStage: number;
   daysSinceActivity: number | null;
-  staleness: StalenessLevel;
+  staleness: StalenessLevel | null;
   riskExplanation: string;
   stageChangedAt: Date;
   lastActivityAt: Date | null;
@@ -296,8 +298,7 @@ export async function getOpportunityDetail(
     0,
     daysInStage(opportunity.stageChangedAt, now),
   );
-  const staleness =
-    activityDays == null ? "critical" : stalenessLevel(activityDays);
+  const staleness = opportunityStaleness(isClosedStage(opportunity.stage), activityDays);
 
   const timelineActivities: OpportunityTimelineActivity[] = activityRows.map(
     ({ activity, owner: activityOwner }) => ({

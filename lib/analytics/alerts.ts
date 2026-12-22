@@ -1,5 +1,7 @@
 import { ATTENTION_DAYS, CRITICAL_DAYS } from "@/lib/analytics/alert-thresholds";
 
+const oneDecimal = (bps: number) => (bps / 100).toFixed(1).replace(".", ",");
+
 type GeneratedAlert = {
   type: "quote_margin" | "opportunity_staleness";
   severity: "warning" | "critical";
@@ -24,9 +26,7 @@ export function buildQuoteMarginAlert(input: {
     type: "quote_margin",
     severity: gapBps >= 1_000 ? "critical" : "warning",
     title: `Margem em risco na cotação ${input.quoteNumber}`,
-    description: `Margem de ${(input.grossMarginBps / 100).toFixed(1)}%, ${(gapBps / 100).toFixed(
-      1,
-    )} p.p. abaixo da meta.`,
+    description: `Margem de ${oneDecimal(input.grossMarginBps)}%, ${oneDecimal(gapBps)} p.p. abaixo da meta.`,
     recommendation: `Revisar descontos e custos da cotação ${input.quoteNumber}.`,
     customerId: input.customerId ?? null,
     opportunityId: null,

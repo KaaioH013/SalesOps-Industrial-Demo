@@ -1,6 +1,7 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 
 import { getDb } from "@/db/client";
+import { getQuoteTargets } from "@/db/queries/quotes";
 import {
   alerts,
   customerScores,
@@ -8,8 +9,6 @@ import {
   forecastSnapshots,
   opportunities,
   orders,
-  products,
-  quoteItems,
   quotes,
 } from "@/db/schema";
 import { buildOpportunityStalenessAlert, buildQuoteMarginAlert } from "@/lib/analytics/alerts";
@@ -64,7 +63,7 @@ export async function recalculateOrganizationScores(organizationId: string, now 
 
 async function runRecalculateOrganizationScores(organizationId: string, now = new Date()) {
   const db = getDb();
-  const [customerRows, orderRows, opportunityRows, quoteRows, quoteItemRows] = await Promise.all([
+  const [customerRows, orderRows, opportunityRows, quoteRows] = await Promise.all([
     db.select().from(customers).where(eq(customers.organizationId, organizationId)),
     db.select().from(orders).where(and(eq(orders.organizationId, organizationId), ne(orders.status, "cancelled"))),
     db
@@ -85,16 +84,8 @@ async function runRecalculateOrganizationScores(organizationId: string, now = ne
           inArray(quotes.status, ["draft", "sent", "approved"]),
         ),
       ),
-    db
-      .select({
-        quoteId: quoteItems.quoteId,
-        totalCents: quoteItems.totalCents,
-        targetMarginBps: products.targetMarginBps,
-      })
-      .from(quoteItems)
-      .innerJoin(products, eq(quoteItems.productId, products.id))
-      .where(eq(quoteItems.organizationId, organizationId)),
   ]);
+  const quoteTargets = await getQuoteTargets(quoteRows.map((quote) => quote.id));
 
   const ordersByCustomer = new Map<string, typeof orderRows>();
   for (const order of orderRows) {
@@ -181,22 +172,16 @@ async function runRecalculateOrganizationScores(organizationId: string, now = ne
       .filter((alert) => alert !== null),
     ...quoteRows
       .map((quote) => {
-        const items = quoteItemRows.filter((item) => item.quoteId === quote.id);
-        const total = items.reduce((sum, item) => sum + item.totalCents, 0);
-        const targetMarginBps =
-          total > 0
-            ? Math.round(
-                items.reduce((sum, item) => sum + item.targetMarginBps * item.totalCents, 0) /
-                  total,
-              )
-            : 3_000;
-        return buildQuoteMarginAlert({
-          quoteId: quote.id,
-          quoteNumber: quote.number,
-          grossMarginBps: quote.grossMarginBps,
-          targetMarginBps,
-          customerId: quote.customerId,
-        });
+        const targetMarginBps = quoteTargets.get(quote.id);
+        return targetMarginBps == null
+          ? null
+          : buildQuoteMarginAlert({
+              quoteId: quote.id,
+              quoteNumber: quote.number,
+              grossMarginBps: quote.grossMarginBps,
+              targetMarginBps,
+              customerId: quote.customerId,
+            });
       })
       .filter((alert) => alert !== null),
   ];

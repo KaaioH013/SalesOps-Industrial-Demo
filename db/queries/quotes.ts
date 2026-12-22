@@ -57,7 +57,8 @@ function quoteConditions(params: QuoteAccessParams): SQL[] {
   return conditions;
 }
 
-async function getQuoteTargets(quoteIds: string[]) {
+/** Meta de margem de cada cotação: a das famílias, ponderada pelo valor dos itens. */
+export async function getQuoteTargets(quoteIds: string[]) {
   if (quoteIds.length === 0) return new Map<string, number>();
   const db = getDb();
   const rows = await db

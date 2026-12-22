@@ -19,7 +19,7 @@ const STAGE_LABELS: Record<OpportunityListRow["stage"], string> = {
   perdido: "Perdido",
 };
 
-const STALENESS_LABELS: Record<OpportunityListRow["staleness"], string> = {
+const STALENESS_LABELS: Record<NonNullable<OpportunityListRow["staleness"]>, string> = {
   ok: "Em dia",
   attention: "Atenção",
   critical: "Crítico",
@@ -140,22 +140,24 @@ export function OpportunitySidePanel({
             </div>
           </dl>
 
-          <div>
-            <p className="text-xs font-medium text-slate-500">Risco de inatividade</p>
-            <span
-              className={cn(
-                "mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold",
-                opportunity.staleness === "ok" &&
-                  "bg-emerald-50 text-emerald-700",
-                opportunity.staleness === "attention" &&
-                  "bg-amber-50 text-amber-700",
-                opportunity.staleness === "critical" &&
-                  "bg-red-50 text-red-700",
-              )}
-            >
-              {STALENESS_LABELS[opportunity.staleness]}
-            </span>
-          </div>
+          {opportunity.staleness ? (
+            <div>
+              <p className="text-xs font-medium text-slate-500">Risco de inatividade</p>
+              <span
+                className={cn(
+                  "mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold",
+                  opportunity.staleness === "ok" &&
+                    "bg-emerald-50 text-emerald-700",
+                  opportunity.staleness === "attention" &&
+                    "bg-amber-50 text-amber-700",
+                  opportunity.staleness === "critical" &&
+                    "bg-red-50 text-red-700",
+                )}
+              >
+                {STALENESS_LABELS[opportunity.staleness]}
+              </span>
+            </div>
+          ) : null}
 
           <div>
             <p className="text-xs font-medium text-slate-500">Responsável</p>

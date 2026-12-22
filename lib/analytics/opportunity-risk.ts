@@ -32,11 +32,24 @@ export function stalenessLevel(daysSinceActivityCount: number): StalenessLevel {
   return "ok";
 }
 
+/** Negócio encerrado não tem risco de inatividade (nulo); sem contato, é crítico. */
+export function opportunityStaleness(
+  isClosed: boolean,
+  daysSinceActivityCount: number | null,
+): StalenessLevel | null {
+  if (isClosed) return null;
+  return daysSinceActivityCount == null ? "critical" : stalenessLevel(daysSinceActivityCount);
+}
+
 export function buildStalenessExplanation(
-  staleness: StalenessLevel,
+  staleness: StalenessLevel | null,
   daysSinceActivityCount: number | null,
   daysInStageCount: number,
 ): string {
+  if (staleness == null) {
+    return "Oportunidade encerrada: o risco de inatividade não se aplica.";
+  }
+
   if (daysSinceActivityCount == null) {
     return "Nenhuma atividade registrada para esta oportunidade. Sem histórico de contato, o risco de esfriamento é considerado crítico.";
   }

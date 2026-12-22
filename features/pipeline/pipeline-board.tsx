@@ -29,7 +29,7 @@ const STAGE_LABELS: Record<OpportunityStage, string> = {
   perdido: "Perdido",
 };
 
-const STALENESS_LABELS: Record<OpportunityListRow["staleness"], string> = {
+const STALENESS_LABELS: Record<NonNullable<OpportunityListRow["staleness"]>, string> = {
   ok: "Em dia",
   attention: "Atenção",
   critical: "Crítico",
@@ -50,6 +50,8 @@ function StalenessBadge({
 }: {
   staleness: OpportunityListRow["staleness"];
 }) {
+  if (!staleness) return null;
+
   return (
     <span
       className={cn(

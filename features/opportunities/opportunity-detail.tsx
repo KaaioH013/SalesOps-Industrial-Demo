@@ -23,7 +23,7 @@ const STAGE_LABELS: Record<OpportunityStage, string> = {
   perdido: "Perdido",
 };
 
-const STALENESS_LABELS: Record<OpportunityDetail["staleness"], string> = {
+const STALENESS_LABELS: Record<NonNullable<OpportunityDetail["staleness"]>, string> = {
   ok: "Em dia",
   attention: "Atenção",
   critical: "Crítico",
@@ -188,17 +188,19 @@ export function OpportunityDetailView({
           </Link>
         </div>
 
-        <span
-          className={cn(
-            "inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold",
-            opportunity.staleness === "ok" && "bg-emerald-50 text-emerald-700",
-            opportunity.staleness === "attention" &&
-              "bg-amber-50 text-amber-700",
-            opportunity.staleness === "critical" && "bg-red-50 text-red-700",
-          )}
-        >
-          {STALENESS_LABELS[opportunity.staleness]}
-        </span>
+        {opportunity.staleness ? (
+          <span
+            className={cn(
+              "inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold",
+              opportunity.staleness === "ok" && "bg-emerald-50 text-emerald-700",
+              opportunity.staleness === "attention" &&
+                "bg-amber-50 text-amber-700",
+              opportunity.staleness === "critical" && "bg-red-50 text-red-700",
+            )}
+          >
+            {STALENESS_LABELS[opportunity.staleness]}
+          </span>
+        ) : null}
       </div>
 
       {error ? (
