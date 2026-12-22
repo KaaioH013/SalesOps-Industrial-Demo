@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
-      "v6/etapa-1-auditoria": false
+      "v6/**": false
     }
   }
 }
