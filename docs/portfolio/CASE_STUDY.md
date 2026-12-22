@@ -45,12 +45,18 @@ O teste E2E em `tests/e2e/critical-path.spec.ts` cobre o caminho de login, abert
 
 ## Regras que os dados precisam respeitar
 
-A base sintética é gerada em relação à data de execução. Os testes conferem estas regras em oito datas, entre elas dia 1, dia 31, janeiro e fim de fevereiro:
+A base sintética é gerada em relação à data de execução. Os testes a recriam em oito datas, entre elas dia 1, dia 31, janeiro e fim de fevereiro, e conferem em todas:
 
-- pedido cancelado não conta como receita em nenhuma tela;
-- a meta é comparada com o mesmo recorte da receita; sem meta para o recorte, o percentual não aparece;
 - a última compra é a do último pedido não cancelado;
-- prospecto não tem pedido, e o território corresponde ao estado do cliente.
+- prospecto não tem pedido, e o território corresponde ao estado do cliente;
+- o andamento do pedido combina com a idade: há pedidos em cada status, o do próprio dia não foi enviado e nenhum com mais de 40 dias continua em andamento;
+- a última atividade e o alerta de inatividade da oportunidade saem das atividades registradas, e nenhuma foi concluída antes de a oportunidade existir;
+- oportunidade e cotação ganhas têm pedido do mesmo cliente e do mesmo valor.
+
+Outras regras são testadas em uma data só:
+
+- pedido cancelado não conta como receita no dashboard, na lista de clientes, no resumo do cliente e nos relatórios de clientes e territórios, nem entra nos scores;
+- com filtro de território, a receita é comparada com a meta do território; com filtro de segmento, que não tem meta, o percentual não aparece.
 
 As metas são calculadas pelas premissas do gerador, não por vendas reais. Por isso o percentual da meta ilustra a tela e não mede desempenho.
 
