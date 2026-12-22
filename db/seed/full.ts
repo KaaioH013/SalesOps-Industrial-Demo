@@ -58,6 +58,8 @@ type FullSeedOptions = {
 };
 
 const DAY_MS = 86_400_000;
+/** Clientes inativos e o cliente estratégico em risco não compram há pelo menos isto. */
+const LAPSED_MIN_DAYS = 190;
 
 function createRandom(seed: number) {
   let state = seed >>> 0;
@@ -208,7 +210,10 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
           ? "active"
           : lifecycle === 8 ? "prospect" : lifecycle === 9 ? "inactive" : "active") as CustomerStatus,
         size: (index === 0 ? "large" : pick(["small", "medium", "large"], random)) as CustomerSize,
-        registeredAt: dateFromBase(-60 - Math.floor(random() * 1_400)),
+        // O cadastro antecede cotações e oportunidades (até 90 dias) e pedidos.
+        registeredAt: dateFromBase(
+          index === 0 ? -1_490 : -90 - Math.floor(random() * 1_400),
+        ),
         sellerId: index % 4 === 0 ? DEMO_USER_IDS.manager : DEMO_USER_IDS.seller,
         creditLimitCents: index === 0 ? 50_000_000 : 500_000 + Math.floor(random() * 20_000_000),
         lastPurchaseAt: null,
@@ -251,7 +256,7 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
   // Prospects never enter the order pool.
   const purchasing = customerRows.filter(c => c.status !== "prospect");
   const recurring = purchasing.filter(c => c.status === "active" && c.id !== SHOWCASE_IDS.strategicCustomerAtRisk);
-  const lapsed = purchasing.filter(c => !recurring.includes(c));
+  const lapsed = new Set(purchasing.filter(c => !recurring.includes(c)));
   const lastPurchases = new Map<string, Date>();
   const orderRows: (typeof orders.$inferInsert)[] = [];
   const orderItemRows: (typeof orderItems.$inferInsert)[] = [];
@@ -279,16 +284,23 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
         totalCents,
       });
     }
-    let age = Math.floor(index * 730 / orderCount);
-    const customer = index < recurring.length
-      ? recurring[index]!
-      : pick(age < 190 && recurring.length ? recurring : purchasing, random);
-    if (lapsed.includes(customer)) age = Math.max(age, 190);
+    let age = Math.floor((index * 730) / orderCount);
+    let customer = recurring[index];
+    if (!customer) {
+      // Só compra quem já estava cadastrado na data do pedido.
+      const placedAt = dateFromBase(-age);
+      const pool = (age < LAPSED_MIN_DAYS ? recurring : purchasing).filter(
+        (candidate) => candidate.registeredAt <= placedAt,
+      );
+      customer = pool.length > 0 ? pick(pool, random) : customerRows[0]!;
+    }
+    if (lapsed.has(customer)) age = Math.max(age, LAPSED_MIN_DAYS);
     const orderedAt = dateFromBase(-age);
     let status = pick(orderStatuses, random);
-    // The most recent order of each purchasing customer is valid, so
-    // lastPurchaseAt is consistent whether cancelled rows are inspected or not.
+    // Orders are generated from newest to oldest: the most recent one of each
+    // customer is valid, so lastPurchaseAt holds with or without cancelled rows.
     if (!lastPurchases.has(customer.id)) status = "delivered";
+    if (age > 60 && status !== "cancelled") status = "delivered";
     if (status !== "cancelled") {
       const previous = lastPurchases.get(customer.id);
       if (!previous || orderedAt > previous) lastPurchases.set(customer.id, orderedAt);
@@ -323,6 +335,18 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
     (_, index) => {
       const totalCents = 200_000 + Math.floor(random() * 20_000_000);
       const grossMarginBps = index === 0 ? 850 : 2_000 + Math.floor(random() * 2_501);
+      const customer = customerRows[index % customerRows.length]!;
+      const createdAt = dateFromBase(index === 0 ? -10 : -Math.floor(random() * 90));
+      const validUntil = new Date(
+        createdAt.getTime() + (30 + Math.floor(random() * 31)) * DAY_MS,
+      );
+      let status: QuoteStatus = index === 0 ? "sent" : pick(quoteStatuses, random);
+      if (status === "won" && customer.status === "prospect") status = "approved";
+      if (validUntil < baseDate) {
+        if (status === "draft" || status === "sent") status = "expired";
+      } else if (status === "expired") {
+        status = "sent";
+      }
       return {
         id:
           index === 0
@@ -330,10 +354,11 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
             : `quote-full-${String(index + 1).padStart(3, "0")}`,
         organizationId: DEMO_ORGANIZATION_ID,
         number: `COT-${String(index + 1).padStart(4, "0")}`,
-        customerId: customerRows[index % customerRows.length]!.id,
-        ownerId: DEMO_USER_IDS.seller,
-        validUntil: dateFromBase(-30 + Math.floor(random() * 120)),
-        status: index === 0 ? "sent" : pick(quoteStatuses, random),
+        customerId: customer.id,
+        ownerId: customer.sellerId,
+        createdAt,
+        validUntil,
+        status,
         discountBps: index === 0 ? 2_500 : Math.floor(random() * 1_501),
         totalCents,
         costCents: Math.round(totalCents * (1 - grossMarginBps / 10_000)),
@@ -382,7 +407,12 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
   const opportunityRows: (typeof opportunities.$inferInsert)[] = Array.from(
     { length: opportunityCount },
     (_, index) => {
-      const stage = index === 1 ? "negociacao" : pick(stages, random);
+      const customer = customerRows[index % customerRows.length]!;
+      let stage = index === 1 ? "negociacao" : pick(stages, random);
+      if (stage === "ganho" && customer.status === "prospect") stage = "negociacao";
+      const isClosed = stage === "ganho" || stage === "perdido";
+      const createdDaysAgo = index === 0 ? 80 : Math.floor(random() * 90);
+      const stageChangedAt = dateFromBase(-Math.floor(random() * (createdDaysAgo + 1)));
       const probability =
         index === 1
           ? 95
@@ -399,7 +429,7 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
               ? SHOWCASE_IDS.highProbabilityWin
               : `opportunity-full-${String(index + 1).padStart(3, "0")}`,
         organizationId: DEMO_ORGANIZATION_ID,
-        customerId: customerRows[index % customerRows.length]!.id,
+        customerId: customer.id,
         title:
           index === 0
             ? "Expansão sem follow-up agendado"
@@ -410,17 +440,18 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
         source: pick(["Carteira", "Indicação", "Inbound", "Feira industrial"], random),
         estimatedValueCents: 500_000 + Math.floor(random() * 30_000_000),
         probability,
-        expectedCloseAt: dateFromBase(Math.floor(random() * 150) - 20),
-        ownerId: DEMO_USER_IDS.seller,
+        expectedCloseAt: dateFromBase(20 - createdDaysAgo + Math.floor(random() * 150)),
+        ownerId: customer.sellerId,
         productId: productRows[index % productRows.length]!.id,
         productFamilyId: productFamilyRows[index % productFamilyRows.length]!.id,
         priority: index < 2 ? "high" : pick(priorities, random),
         nextStep: index === 0 ? null : "Realizar próxima ação comercial planejada.",
-        lastActivityAt: index === 0 ? dateFromBase(-45) : dateFromBase(-Math.floor(random() * 20)),
-        closedAt:
-          stage === "ganho" || stage === "perdido"
-            ? dateFromBase(-Math.floor(random() * 90))
-            : undefined,
+        lastActivityAt: dateFromBase(
+          index === 0 ? -45 : -Math.floor(random() * Math.min(20, createdDaysAgo + 1)),
+        ),
+        createdAt: dateFromBase(-createdDaysAgo),
+        stageChangedAt,
+        closedAt: isClosed ? stageChangedAt : undefined,
       };
     },
   );
@@ -436,9 +467,11 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
   const activityRows: (typeof activities.$inferInsert)[] = Array.from(
     { length: activityCount },
     (_, index) => {
-      const status = pick(activityStatuses, random);
-      const scheduledAt = dateFromBase(-90 + Math.floor(random() * 150));
       const opportunity = opportunityRows[1 + (index % Math.max(1, opportunityRows.length - 1))]!;
+      const scheduledAt = dateFromBase(-90 + Math.floor(random() * 150));
+      const drawnStatus = pick(activityStatuses, random);
+      const status =
+        drawnStatus === "completed" && scheduledAt > baseDate ? "planned" : drawnStatus;
       return {
         id: `activity-full-${String(index + 1).padStart(4, "0")}`,
         organizationId: DEMO_ORGANIZATION_ID,
@@ -448,7 +481,7 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
         description: "Atividade sintética determinística para demonstração.",
         scheduledAt,
         completedAt: status === "completed" ? scheduledAt : undefined,
-        ownerId: DEMO_USER_IDS.seller,
+        ownerId: opportunity.ownerId!,
         customerId: opportunity.customerId,
         opportunityId: opportunity.id,
       };
