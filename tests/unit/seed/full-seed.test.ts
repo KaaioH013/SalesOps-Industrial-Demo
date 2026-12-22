@@ -34,4 +34,11 @@ describe("generateFullSeedData", () => {
     expect(data.orders).toHaveLength(72);
     expect(data.orderItems).toHaveLength(144);
   });
+
+  it.each([1, 2, 3, 10])("com %i cliente(s), toda oportunidade tem última atividade", (maxCustomers) => {
+    const data = generateFullSeedData({ maxCustomers });
+    for (const opportunity of data.opportunities) {
+      expect(opportunity.lastActivityAt!.getTime()).toBeGreaterThanOrEqual(opportunity.createdAt!.getTime());
+    }
+  });
 });

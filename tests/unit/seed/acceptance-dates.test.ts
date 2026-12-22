@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { getDashboardMetrics } from "@/db/queries/dashboard";
+import { listOrders } from "@/db/queries/orders";
+import { listQuotes } from "@/db/queries/quotes";
 import * as schema from "@/db/schema";
 import { DEMO_ORGANIZATION_ID, DEMO_USER_IDS } from "@/db/seed/constants";
 import { seedFullDatabase } from "@/db/seed/full";
 import { recalculateOrganizationScores } from "@/features/scoring/recalculate-service";
+import { brazilDay, brazilDaysBetween, DAY_MS } from "@/lib/dates";
 
 import { createTestDatabase } from "../../helpers/test-db";
 
@@ -40,7 +43,7 @@ describe.each(DATES)("base completa em %s (%s)", (_label, isoDate) => {
 
   async function loadRows() {
     const { db } = database;
-    const [customers, orders, territories, quotes, opportunities, activities, targets] =
+    const [customers, orders, territories, quotes, opportunities, activities, targets, alerts, orderItems, quoteItems, products] =
       await Promise.all([
         db.select().from(schema.customers),
         db.select().from(schema.orders),
@@ -49,8 +52,12 @@ describe.each(DATES)("base completa em %s (%s)", (_label, isoDate) => {
         db.select().from(schema.opportunities),
         db.select().from(schema.activities),
         db.select().from(schema.targets),
+        db.select().from(schema.alerts),
+        db.select().from(schema.orderItems),
+        db.select().from(schema.quoteItems),
+        db.select().from(schema.products),
       ]);
-    return { customers, orders, territories, quotes, opportunities, activities, targets };
+    return { customers, orders, territories, quotes, opportunities, activities, targets, alerts, orderItems, quoteItems, products };
   }
   let rows: Awaited<ReturnType<typeof loadRows>>;
 
@@ -117,6 +124,126 @@ describe.each(DATES)("base completa em %s (%s)", (_label, isoDate) => {
     for (const customer of rows.customers) {
       const territory = rows.territories.find((t) => t.id === customer.territoryId);
       expect(territory?.states, customer.id).toContain(customer.state);
+    }
+  });
+
+  it("pedidos em cada status, compatíveis com a idade", () => {
+    const ageInDays = (order: { orderedAt: Date }) =>
+      Math.floor((to.getTime() - order.orderedAt.getTime()) / DAY_MS);
+    for (const status of schema.orderStatuses) {
+      const amount = rows.orders.filter((order) => order.status === status).length;
+      expect(amount, status).toBeGreaterThanOrEqual(5);
+    }
+    const today = rows.orders.filter((order) => ageInDays(order) === 0);
+    expect(today.length).toBeGreaterThan(0);
+    expect(today.filter((order) => ["shipped", "delivered"].includes(order.status))).toEqual([]);
+    // O maior prazo do catálogo é de 30 dias.
+    const old = rows.orders.filter((order) => ageInDays(order) > 40);
+    expect(old.filter((order) => !["delivered", "cancelled"].includes(order.status))).toEqual([]);
+  });
+
+  it("pedidos e cotações numerados na ordem em que foram criados", async () => {
+    const inOrder = (list: Array<{ number: string; at: Date }>) =>
+      list
+        .sort((left, right) => left.number.localeCompare(right.number))
+        .filter((row, index) => index > 0 && row.at < list[index - 1]!.at);
+    expect(inOrder(rows.orders.map((o) => ({ number: o.number, at: o.orderedAt })))).toEqual([]);
+    expect(inOrder(rows.quotes.map((q) => ({ number: q.number, at: q.createdAt })))).toEqual([]);
+
+    // Nas listas, do mais novo para o mais antigo, inclusive no mesmo dia.
+    for (const list of [listOrders, listQuotes]) {
+      const numbers = (await list({ ...admin, pageSize: 100 })).data.map((row) => row.number);
+      expect(numbers).toEqual([...numbers].sort().reverse());
+    }
+  });
+
+  it("oportunidade, atividades e alertas contam a mesma história", () => {
+    const problems = {
+      ultimaAtividadeDiferenteDaLinhaDoTempo: 0,
+      atividadeConcluidaAntesDaCriacao: 0,
+      atividadeConcluidaDepoisDoFechamento: 0,
+      atividadePlanejadaNoPassadoOuEmNegocioFechado: 0,
+      alertaDesmentidoPelaLinhaDoTempo: 0,
+      fechadaSemDataOuComProximoPasso: 0,
+      perdaSemMotivo: 0,
+    };
+    const alertDays = new Map(
+      rows.alerts
+        .filter((alert) => alert.type === "opportunity_staleness")
+        .map((alert) => [alert.opportunityId, Number(/há (\d+) dias/.exec(alert.description)?.[1])]),
+    );
+    expect(alertDays.size).toBeGreaterThan(0);
+
+    for (const opportunity of rows.opportunities) {
+      const timeline = rows.activities.filter((a) => a.opportunityId === opportunity.id);
+      const completed = timeline.filter((a) => a.status === "completed");
+      const planned = timeline.filter((a) => a.status === "planned");
+      const last = completed.reduce<Date | null>(
+        (max, a) => (!max || a.completedAt! > max ? a.completedAt : max), null);
+      const closed = ["ganho", "perdido"].includes(opportunity.stage);
+
+      if (last?.getTime() !== opportunity.lastActivityAt?.getTime()) {
+        problems.ultimaAtividadeDiferenteDaLinhaDoTempo += 1;
+      }
+      if (completed.some((a) => a.completedAt! < opportunity.createdAt)) {
+        problems.atividadeConcluidaAntesDaCriacao += 1;
+      }
+      if (closed && completed.some((a) => a.completedAt! > opportunity.closedAt!)) {
+        problems.atividadeConcluidaDepoisDoFechamento += 1;
+      }
+      if (planned.some((a) => closed || a.scheduledAt <= to)) {
+        problems.atividadePlanejadaNoPassadoOuEmNegocioFechado += 1;
+      }
+      const days = alertDays.get(opportunity.id);
+      if (days !== undefined && (closed || !last || brazilDaysBetween(last, to) !== days)) {
+        problems.alertaDesmentidoPelaLinhaDoTempo += 1;
+      }
+      if (closed !== Boolean(opportunity.closedAt) || (closed && opportunity.nextStep)) {
+        problems.fechadaSemDataOuComProximoPasso += 1;
+      }
+      if (opportunity.stage === "perdido" && !opportunity.lossReason) problems.perdaSemMotivo += 1;
+    }
+    expect(problems).toEqual(Object.fromEntries(Object.keys(problems).map((key) => [key, 0])));
+  });
+
+  it("negócio ganho tem pedido do mesmo cliente e do mesmo valor", () => {
+    const valid = rows.orders.filter((order) => order.status !== "cancelled");
+    const items = (list: Array<{ productId: string; quantity: number; totalCents: number }>) =>
+      list.map((i) => `${i.productId}/${i.quantity}/${i.totalCents}`).sort();
+    const wonQuotes = rows.quotes.filter((quote) => quote.status === "won");
+    const wonOpportunities = rows.opportunities.filter((o) => o.stage === "ganho");
+    expect(wonQuotes.length).toBeGreaterThan(0);
+    expect(wonOpportunities.length).toBeGreaterThan(0);
+
+    for (const quote of wonQuotes) {
+      const order = valid.find((o) => o.quoteId === quote.id);
+      expect(order, quote.id).toMatchObject({ customerId: quote.customerId, revenueCents: quote.totalCents });
+      expect(brazilDaysBetween(quote.createdAt, order!.orderedAt), quote.id).toBeGreaterThanOrEqual(0);
+      expect(items(rows.quoteItems.filter((i) => i.quoteId === quote.id))).toEqual(
+        items(rows.orderItems.filter((i) => i.orderId === order!.id)),
+      );
+    }
+    expect(valid.filter((order) => order.quoteId)).toHaveLength(wonQuotes.length);
+    for (const opportunity of wonOpportunities) {
+      const order = valid.find(
+        (o) =>
+          o.customerId === opportunity.customerId &&
+          o.revenueCents === opportunity.estimatedValueCents &&
+          o.orderedAt >= brazilDay(opportunity.closedAt!),
+      );
+      expect(order, opportunity.id).toBeDefined();
+    }
+  });
+
+  it("cotação soma os itens e usa o preço do catálogo com desconto", () => {
+    const products = new Map(rows.products.map((product) => [product.id, product]));
+    for (const quote of rows.quotes) {
+      const items = rows.quoteItems.filter((item) => item.quoteId === quote.id);
+      expect(items.reduce((sum, item) => sum + item.totalCents, 0), quote.id).toBe(quote.totalCents);
+      for (const item of items) {
+        const ratio = item.unitPriceCents / products.get(item.productId)!.listPriceCents;
+        between(ratio, 0.7, 1.06);
+      }
     }
   });
 
