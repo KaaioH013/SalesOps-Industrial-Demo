@@ -108,12 +108,14 @@ export default async function InsightsPage() {
           items={insights.opportunityRisk}
           title="Oportunidades em risco"
         />
-        <InsightBlock
-          description="Cotações abaixo da margem-alvo dos produtos."
-          icon={TrendingDown}
-          items={insights.marginRisk}
-          title="Risco de margem"
-        />
+        {insights.marginRisk ? (
+          <InsightBlock
+            description="Cotações abaixo da meta de margem das famílias de produtos."
+            icon={TrendingDown}
+            items={insights.marginRisk}
+            title="Risco de margem"
+          />
+        ) : null}
       </div>
       <p className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
         Ambiente demonstrativo: scores, alertas e recomendações são estimativas baseadas nos dados

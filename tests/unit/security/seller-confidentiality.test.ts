@@ -1,6 +1,7 @@
 import { and, eq, ne } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { isValidElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import CustomerDetailPage from "@/app/(dashboard)/customers/[id]/page";
@@ -204,6 +205,21 @@ describe("páginas: propriedades entregues aos componentes", () => {
     const element = await render();
     expect(isValidElement(element)).toBe(true);
     expect(sensitiveFields(element)).toEqual([]);
+  });
+});
+
+describe("tela de insights", () => {
+  const screen = async () => renderToStaticMarkup((await InsightsPage())!);
+
+  it("vendedor não vê o bloco de margem, nem vazio", async () => {
+    const html = await screen();
+    expect(html).toContain("Oportunidades em risco");
+    expect(html).not.toMatch(/margem/i);
+  });
+
+  it("gestão continua vendo o bloco", async () => {
+    signIn("manager");
+    expect(await screen()).toContain("Risco de margem");
   });
 });
 
