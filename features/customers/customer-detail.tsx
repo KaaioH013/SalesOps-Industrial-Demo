@@ -5,6 +5,8 @@ import type { getCustomer360 } from "@/db/queries/customers";
 import type {
   ActivityStatus,
   ActivityType,
+  AlertSeverity,
+  AlertStatus,
   CustomerSize,
   CustomerStatus,
   OpportunityStage,
@@ -32,6 +34,18 @@ const STATUS_LABELS: Record<CustomerStatus, string> = {
   prospect: "Prospecto",
   active: "Ativo",
   inactive: "Inativo",
+};
+
+const ALERT_SEVERITY_LABELS: Record<AlertSeverity, string> = {
+  info: "Informativo",
+  warning: "Atenção",
+  critical: "Crítico",
+};
+
+const ALERT_STATUS_LABELS: Record<AlertStatus, string> = {
+  open: "Em aberto",
+  resolved: "Resolvido",
+  dismissed: "Descartado",
 };
 
 const SIZE_LABELS: Record<CustomerSize, string> = {
@@ -183,16 +197,19 @@ function SimpleTable({
   );
 }
 
-function computeFinancialSummary(
+export function computeFinancialSummary(
   customer: Customer360View,
   showMargin: boolean,
 ) {
-  const totalRevenueCents = customer.orders.reduce(
+  const validOrders = customer.orders.filter(
+    (order) => order.status !== "cancelled",
+  );
+  const totalRevenueCents = validOrders.reduce(
     (sum, order) => sum + order.revenueCents,
     0,
   );
   const totalCostCents = showMargin
-    ? customer.orders.reduce((sum, order) => sum + (order.costCents ?? 0), 0)
+    ? validOrders.reduce((sum, order) => sum + (order.costCents ?? 0), 0)
     : 0;
   const grossMarginBps =
     showMargin && totalRevenueCents > 0
@@ -232,8 +249,8 @@ type ScoreFields = {
 type AlertItem = {
   id: string;
   title: string;
-  severity: string;
-  status: string;
+  severity: AlertSeverity;
+  status: AlertStatus;
 };
 
 function hasScoreFields(
@@ -554,7 +571,8 @@ export function CustomerDetail({ customer, showMargin }: CustomerDetailProps) {
                   <li key={alert.id} className="py-3 first:pt-0 last:pb-0">
                     <p className="font-medium text-slate-900">{alert.title}</p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {alert.severity} · {alert.status}
+                      {ALERT_SEVERITY_LABELS[alert.severity]} ·{" "}
+                      {ALERT_STATUS_LABELS[alert.status]}
                     </p>
                   </li>
                 ))}

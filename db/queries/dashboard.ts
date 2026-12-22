@@ -513,7 +513,12 @@ export async function getDashboardMetrics(
           salesTerritories,
           eq(customers.territoryId, salesTerritories.id),
         )
-        .where(and(eq(orders.organizationId, params.organizationId), ne(orders.status, "cancelled"))),
+        .where(
+          and(
+            eq(orders.organizationId, params.organizationId),
+            ne(orders.status, "cancelled"),
+          ),
+        ),
       db
         .select({
           id: opportunities.id,
@@ -537,7 +542,10 @@ export async function getDashboardMetrics(
           and(
             eq(alerts.organizationId, params.organizationId),
             eq(alerts.status, "open"),
-            params.role === "seller" ? eq(alerts.type, "opportunity_staleness") : undefined,
+            // Lista permitida: tipo novo de alerta não chega ao vendedor por engano.
+            params.role === "seller"
+              ? eq(alerts.type, "opportunity_staleness")
+              : undefined,
           ),
         )
         .orderBy(asc(alerts.createdAt)),
@@ -563,6 +571,8 @@ export async function getDashboardMetrics(
   const periods = new Set(monthKeys(period.from, period.to));
   const scopedTargets = allTargets.filter(
     (target) =>
+      // Não há meta por segmento: comparar com a meta total distorceria o %.
+      !params.segment &&
       periods.has(target.period) &&
       (!effectiveSellerId || target.sellerId === effectiveSellerId) &&
       (!params.territoryId || target.territoryId === params.territoryId),

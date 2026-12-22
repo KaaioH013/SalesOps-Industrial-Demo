@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ne, type SQL } from "drizzle-orm";
 
 import { getDb } from "../client";
 import {
@@ -8,7 +8,12 @@ import {
   profiles,
   salesTerritories,
 } from "../schema";
-import type { OpportunityStage, OrderStatus, ProfileRole } from "../schema/enums";
+import type {
+  CustomerStatus,
+  OpportunityStage,
+  OrderStatus,
+  ProfileRole,
+} from "../schema/enums";
 import { presentOrderFinancials } from "./orders";
 
 export const REPORT_EXPORT_MAX_ROWS = 5000;
@@ -51,6 +56,12 @@ const STAGE_LABELS: Record<OpportunityStage, string> = {
   negociacao: "Negociação",
   ganho: "Ganho",
   perdido: "Perdido",
+};
+
+const CUSTOMER_STATUS_LABELS: Record<CustomerStatus, string> = {
+  prospect: "Prospecto",
+  active: "Ativo",
+  inactive: "Inativo",
 };
 
 const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
@@ -167,7 +178,8 @@ export type CustomerReportRow = {
   id: string;
   tradeName: string;
   segment: string;
-  status: string;
+  status: CustomerStatus;
+  statusLabel: string;
   territoryName: string | null;
   sellerName: string | null;
   registeredAt: Date;
@@ -448,7 +460,12 @@ async function listCustomerReportRows(input: {
         orderedAt: orders.orderedAt,
       })
       .from(orders)
-      .where(eq(orders.organizationId, input.organizationId)),
+      .where(
+        and(
+          eq(orders.organizationId, input.organizationId),
+          ne(orders.status, "cancelled"),
+        ),
+      ),
   ]);
 
   const revenueByCustomer = new Map<string, { revenueCents: number; orders: number }>();
@@ -481,6 +498,7 @@ async function listCustomerReportRows(input: {
         tradeName: customer.tradeName,
         segment: customer.segment,
         status: customer.status,
+        statusLabel: CUSTOMER_STATUS_LABELS[customer.status],
         territoryName,
         sellerName,
         registeredAt: customer.registeredAt,
@@ -533,7 +551,12 @@ async function listTerritoryReportRows(input: {
       })
       .from(orders)
       .innerJoin(customers, eq(orders.customerId, customers.id))
-      .where(eq(orders.organizationId, input.organizationId)),
+      .where(
+        and(
+          eq(orders.organizationId, input.organizationId),
+          ne(orders.status, "cancelled"),
+        ),
+      ),
     db
       .select({ id: customers.id, territoryId: customers.territoryId })
       .from(customers)
