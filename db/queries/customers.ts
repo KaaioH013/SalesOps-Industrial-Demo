@@ -14,6 +14,7 @@ import {
 import { getDb } from "../client";
 import {
   activities,
+  alerts,
   contacts,
   customerNotes,
   customerScores,
@@ -240,6 +241,8 @@ export async function getCustomer360(
     customerActivities,
     customerOrders,
     customerQuotes,
+    latestScores,
+    customerAlerts,
   ] = await Promise.all([
     db
       .select()
@@ -283,12 +286,28 @@ export async function getCustomer360(
       .from(quotes)
       .where(relationScope(quotes.organizationId, quotes.customerId))
       .orderBy(desc(quotes.createdAt)),
+    db.select({
+      priorityScore: customerScores.priorityScore,
+      repurchaseScore: customerScores.repurchaseScore,
+      inactivityRiskScore: customerScores.inactivityRiskScore,
+      potentialScore: customerScores.potentialScore,
+    }).from(customerScores)
+      .where(relationScope(customerScores.organizationId, customerScores.customerId))
+      .orderBy(desc(customerScores.calculatedAt)).limit(1),
+    db.select({id: alerts.id, title: alerts.title, severity: alerts.severity, status: alerts.status})
+      .from(alerts)
+      .where(and(relationScope(alerts.organizationId, alerts.customerId), eq(alerts.status, "open"),
+        params.role === "seller" ? eq(alerts.type, "opportunity_staleness") : undefined))
+      .orderBy(desc(alerts.createdAt)),
+
   ]);
 
   const hideSensitiveFields = params.role === "seller";
 
   return {
     ...customerRow.customer,
+    ...(latestScores[0] ?? {priorityScore:null,repurchaseScore:null,inactivityRiskScore:null,potentialScore:null}),
+    alerts: customerAlerts,
     seller: customerRow.seller?.id ? customerRow.seller : null,
     contacts: customerContacts,
     notes: customerNotesRows,

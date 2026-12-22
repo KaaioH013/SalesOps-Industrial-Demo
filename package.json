@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -15,7 +15,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx db/migrate.ts",
     "db:seed": "tsx db/seed/index.ts",
-    "db:import-ml-scores": "tsx db/seed/import-ml-scores.ts"
+    "db:import-ml-scores": "tsx db/seed/import-ml-scores.ts",
+    "db:score:demo": "tsx db/seed/score-demo.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

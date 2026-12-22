@@ -29,6 +29,7 @@ import {
 import { DEMO_ORGANIZATION_ID, DEMO_USER_IDS, SEED } from "./constants";
 import { createDemoUsers } from "./demo-users";
 import { defaultOrganizationSettings } from "./org-settings";
+import { resolveSeedDate } from "./reference-date";
 
 export const FULL_SEED_VOLUMES = {
   territories: 5,
@@ -53,9 +54,9 @@ export const SHOWCASE_IDS = {
 
 type FullSeedOptions = {
   maxCustomers?: number;
+  referenceDate?: Date;
 };
 
-const BASE_DATE = new Date("2026-08-24T12:00:00.000Z");
 const DAY_MS = 86_400_000;
 
 function createRandom(seed: number) {
@@ -64,15 +65,6 @@ function createRandom(seed: number) {
     state = (state * 1_664_525 + 1_013_904_223) >>> 0;
     return state / 4_294_967_296;
   };
-}
-
-function dateFromBase(days: number) {
-  return new Date(BASE_DATE.getTime() + days * DAY_MS);
-}
-
-function monthPeriod(offset: number) {
-  const date = new Date(Date.UTC(BASE_DATE.getUTCFullYear(), BASE_DATE.getUTCMonth() + offset, 1));
-  return date.toISOString().slice(0, 7);
 }
 
 function scaledVolume(target: number, customerCount: number, minimum = 1) {
@@ -85,6 +77,11 @@ function pick<T>(values: readonly T[], random: () => number): T {
 
 export function generateFullSeedData(options: FullSeedOptions = {}) {
   const random = createRandom(SEED);
+  const baseDate = resolveSeedDate(options.referenceDate);
+  const dateFromBase = (days: number) => new Date(baseDate.getTime() + days * DAY_MS);
+  const monthPeriod = (offset: number) =>
+    new Date(Date.UTC(baseDate.getUTCFullYear(), baseDate.getUTCMonth() + offset, 1))
+      .toISOString().slice(0, 7);
   const customerCount = Math.min(
     FULL_SEED_VOLUMES.customers,
     Math.max(1, options.maxCustomers ?? FULL_SEED_VOLUMES.customers),
@@ -175,11 +172,18 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
     ["Curitiba", "PR"],
     ["Joinville", "SC"],
     ["Salvador", "BA"],
+    ["Recife", "PE"],
+    ["Goiânia", "GO"],
+    ["Cuiabá", "MT"],
+    ["Manaus", "AM"],
+    ["Belém", "PA"],
   ] as const;
   const customerRows: (typeof customers.$inferInsert)[] = Array.from(
     { length: customerCount },
     (_, index) => {
-      const [city, state] = pick(cities, random);
+      const territory = territories[index % territories.length]!;
+      const [city, state] = pick(cities.filter(([, state]) => territory.states?.includes(state)), random);
+      const lifecycle = Math.floor(index / territories.length) % 10;
       const id =
         index === 0
           ? SHOWCASE_IDS.strategicCustomerAtRisk
@@ -199,16 +203,15 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
         segment: pick(segments, random),
         city,
         state,
-        territoryId: territories[index % territories.length]!.id,
+        territoryId: territory.id,
         status: (index === 0
           ? "active"
-          : pick(["active", "active", "active", "prospect", "inactive"], random)) as CustomerStatus,
+          : lifecycle === 8 ? "prospect" : lifecycle === 9 ? "inactive" : "active") as CustomerStatus,
         size: (index === 0 ? "large" : pick(["small", "medium", "large"], random)) as CustomerSize,
         registeredAt: dateFromBase(-60 - Math.floor(random() * 1_400)),
         sellerId: index % 4 === 0 ? DEMO_USER_IDS.manager : DEMO_USER_IDS.seller,
         creditLimitCents: index === 0 ? 50_000_000 : 500_000 + Math.floor(random() * 20_000_000),
-        lastPurchaseAt:
-          index === 0 ? dateFromBase(-190) : dateFromBase(-Math.floor(random() * 150)),
+        lastPurchaseAt: null,
         notes:
           index === 0
             ? "Cliente estratégico com queda de frequência e risco de inatividade."
@@ -243,6 +246,13 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
     "delivered",
     "cancelled",
   ];
+  // Model a 24-month sales history, with a recent non-cancelled order for
+  // recurring accounts and older orders for inactive/strategic-risk accounts.
+  // Prospects never enter the order pool.
+  const purchasing = customerRows.filter(c => c.status !== "prospect");
+  const recurring = purchasing.filter(c => c.status === "active" && c.id !== SHOWCASE_IDS.strategicCustomerAtRisk);
+  const lapsed = purchasing.filter(c => !recurring.includes(c));
+  const lastPurchases = new Map<string, Date>();
   const orderRows: (typeof orders.$inferInsert)[] = [];
   const orderItemRows: (typeof orderItems.$inferInsert)[] = [];
   for (let index = 0; index < orderCount; index += 1) {
@@ -269,19 +279,35 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
         totalCents,
       });
     }
+    let age = Math.floor(index * 730 / orderCount);
+    const customer = index < recurring.length
+      ? recurring[index]!
+      : pick(age < 190 && recurring.length ? recurring : purchasing, random);
+    if (lapsed.includes(customer)) age = Math.max(age, 190);
+    const orderedAt = dateFromBase(-age);
+    let status = pick(orderStatuses, random);
+    // The most recent order of each purchasing customer is valid, so
+    // lastPurchaseAt is consistent whether cancelled rows are inspected or not.
+    if (!lastPurchases.has(customer.id)) status = "delivered";
+    if (status !== "cancelled") {
+      const previous = lastPurchases.get(customer.id);
+      if (!previous || orderedAt > previous) lastPurchases.set(customer.id, orderedAt);
+    }
     orderRows.push({
       id: orderId,
       organizationId: DEMO_ORGANIZATION_ID,
       number: `PED-${String(index + 1).padStart(5, "0")}`,
-      customerId: customerRows[index % customerRows.length]!.id,
-      ownerId: DEMO_USER_IDS.seller,
-      status: pick(orderStatuses, random),
-      orderedAt: dateFromBase(-Math.floor(random() * 730)),
+      customerId: customer.id,
+      ownerId: customer.sellerId,
+      status,
+      orderedAt,
       revenueCents,
       costCents,
       grossMarginBps: Math.round(((revenueCents - costCents) / revenueCents) * 10_000),
     });
   }
+
+  for (const customer of customerRows) customer.lastPurchaseAt = lastPurchases.get(customer.id) ?? null;
 
   const quoteStatuses: readonly QuoteStatus[] = [
     "draft",
@@ -429,17 +455,35 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
     },
   );
 
-  const targetRows: (typeof targets.$inferInsert)[] = Array.from({ length: 15 }, (_, index) => ({
-    id: `target-full-${monthPeriod(index - 11)}`,
-    organizationId: DEMO_ORGANIZATION_ID,
-    period: monthPeriod(index - 11),
-    sellerId: DEMO_USER_IDS.seller,
-    territoryId: territories[0]!.id,
-    revenueTargetCents: 120_000_000 + index * 2_500_000,
-    marginTargetCents: 36_000_000 + index * 750_000,
-    newCustomersTarget: 5 + (index % 3),
-    conversionTargetBps: 2_500 + (index % 4) * 100,
-  }));
+  // Plan targets independently of realized orders: capacity × expected
+  // orders per month × expected basket value × non-cancellation probability.
+  // Basket assumptions are the generator's two items, mean 4.5 units, and
+  // mean price multiplier 0.975. No target is derived from actual sales.
+  const expectedItemRevenue = productRows.reduce((sum, p) => sum + p.listPriceCents * 0.975, 0) / productRows.length;
+  const expectedItemCost = productRows.reduce((sum, p) => sum + p.standardCostCents, 0) / productRows.length;
+  const expectedOrdersPerMonth = orderCount / 24 * (orderStatuses.length - 1) / orderStatuses.length;
+  const targetRows: (typeof targets.$inferInsert)[] = [];
+  for (let index = 0; index < 15; index += 1) {
+    const period = monthPeriod(index - 11);
+    for (const territory of territories) {
+      for (const sellerId of [DEMO_USER_IDS.seller, DEMO_USER_IDS.manager]) {
+        const accounts = purchasing.filter(c => c.territoryId === territory.id && c.sellerId === sellerId).length;
+        if (!accounts) continue;
+        const plannedOrders = expectedOrdersPerMonth * accounts / purchasing.length;
+        targetRows.push({
+          id: `target-full-${period}-${territory.id}-${sellerId}`,
+          organizationId: DEMO_ORGANIZATION_ID,
+          period,
+          sellerId,
+          territoryId: territory.id,
+          revenueTargetCents: Math.round(plannedOrders * 2 * 4.5 * expectedItemRevenue),
+          marginTargetCents: Math.round(plannedOrders * 2 * 4.5 * (expectedItemRevenue - expectedItemCost)),
+          newCustomersTarget: 1,
+          conversionTargetBps: 2500,
+        });
+      }
+    }
+  }
 
   if (orderItemRows.length !== orderItemCount) {
     throw new Error("Unexpected full seed order item count");

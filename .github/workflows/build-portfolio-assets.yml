@@ -45,12 +45,19 @@ jobs:
           CRON_SECRET: portfolio-github-actions-secret
         run: |
           npm run db:migrate
-          npm run db:seed
+          npm run db:seed -- --full
+          npm run db:score:demo
+          npm run build
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
       - name: Capture portfolio views
+        env:
+          TURSO_DATABASE_URL: file:./local.db
+          AUTH_SECRET: portfolio-github-actions-secret
+          CRON_SECRET: portfolio-github-actions-secret
+          AUTH_TRUST_HOST: "true"
         run: npm run capture:portfolio
 
       - name: Commit generated portfolio assets

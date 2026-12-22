@@ -1,4 +1,4 @@
-import { and, asc, eq, type SQL } from "drizzle-orm";
+import { and, asc, eq, ne, type SQL } from "drizzle-orm";
 
 import { getDb } from "../client";
 import {
@@ -513,7 +513,7 @@ export async function getDashboardMetrics(
           salesTerritories,
           eq(customers.territoryId, salesTerritories.id),
         )
-        .where(eq(orders.organizationId, params.organizationId)),
+        .where(and(eq(orders.organizationId, params.organizationId), ne(orders.status, "cancelled"))),
       db
         .select({
           id: opportunities.id,
@@ -537,6 +537,7 @@ export async function getDashboardMetrics(
           and(
             eq(alerts.organizationId, params.organizationId),
             eq(alerts.status, "open"),
+            params.role === "seller" ? eq(alerts.type, "opportunity_staleness") : undefined,
           ),
         )
         .orderBy(asc(alerts.createdAt)),
@@ -568,6 +569,7 @@ export async function getDashboardMetrics(
   );
   const scopedAlerts = allAlerts.filter(
     (alert) =>
+      (params.role !== "seller" || !!alert.customerId) &&
       (!alert.customerId || customerIds.has(alert.customerId)) &&
       (!alert.opportunityId || opportunityIds.has(alert.opportunityId)),
   );

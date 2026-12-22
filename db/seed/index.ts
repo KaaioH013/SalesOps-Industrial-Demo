@@ -17,6 +17,7 @@ import { DEMO_ORGANIZATION_ID, DEMO_PASSWORDS, DEMO_USER_IDS, SEED } from "./con
 import { createDemoUsers } from "./demo-users";
 import { defaultOrganizationSettings } from "./org-settings";
 import { seedFullDatabase } from "./full";
+import { resolveSeedDate } from "./reference-date";
 
 const territoryId = "territory-demo-southeast";
 const familyIds = {
@@ -46,7 +47,7 @@ const productIds = [
 ] as const;
 
 const day = 24 * 60 * 60 * 1_000;
-const baseDate = new Date("2026-08-24T12:00:00.000Z");
+const baseDate = resolveSeedDate();
 const daysFromBase = (days: number) => new Date(baseDate.getTime() + days * day);
 
 async function seedMinimal() {
