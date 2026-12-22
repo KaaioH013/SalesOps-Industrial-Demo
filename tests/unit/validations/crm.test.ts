@@ -72,7 +72,7 @@ describe("createOpportunitySchema", () => {
       customerId: "customer-1",
       title: "  Retrofit da linha  ",
       estimatedValueCents: 150000,
-      probability: 40,
+      probability: 10,
       expectedCloseAt: "2026-10-01",
     });
 
@@ -81,7 +81,7 @@ describe("createOpportunitySchema", () => {
       title: "Retrofit da linha",
       stage: "novo",
       estimatedValueCents: 150000,
-      probability: 40,
+      probability: 10,
       priority: "medium",
     });
     // Data pura: o dia escolhido, sem horário nem fuso.
@@ -97,5 +97,33 @@ describe("createOpportunitySchema", () => {
         probability: 101,
       }),
     ).toThrow();
+  });
+
+  const parse = (stage: string, probability: number, nextStep?: string) =>
+    createOpportunitySchema.safeParse({
+      customerId: "customer-1",
+      title: "Projeto",
+      stage,
+      estimatedValueCents: 1,
+      probability,
+      nextStep,
+    });
+
+  it.each([
+    ["novo", 90],
+    ["negociacao", 10],
+    ["proposta", 100],
+    ["diagnostico", 0],
+    ["ganho", 60],
+    ["perdido", 60],
+  ])("recusa probabilidade incompatível com o estágio %s (%i%%)", (stage, probability) => {
+    const result = parse(stage, probability);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([["probability"]]);
+  });
+
+  it("negócio encerrado entra com 100% ou 0% e sem próximo passo", () => {
+    expect(parse("ganho", 100, "Ligar amanhã").data).toMatchObject({ probability: 100, nextStep: undefined });
+    expect(parse("perdido", 0, "Ligar amanhã").data).toMatchObject({ probability: 0, nextStep: undefined });
+    expect(parse("proposta", 55, "Ligar amanhã").data?.nextStep).toBe("Ligar amanhã");
   });
 });

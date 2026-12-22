@@ -30,6 +30,7 @@ import { DEMO_ORGANIZATION_ID, DEMO_USER_IDS, SEED } from "./constants";
 import { createDemoUsers } from "./demo-users";
 import { defaultOrganizationSettings } from "./org-settings";
 import { resolveSeedDate } from "./reference-date";
+import { STAGE_PROBABILITY } from "../../lib/analytics/stage-probability";
 import { DAY_MS } from "../../lib/dates";
 import { DEFAULT_LOSS_REASONS } from "../../lib/settings/loss-reasons";
 
@@ -481,14 +482,9 @@ export function generateFullSeedData(options: FullSeedOptions = {}) {
       const stageChangedAt =
         stage === "novo" ? createdAt : instantFromBase(-stageAge, CLOSING_HOUR);
       const estimatedValueCents = 500_000 + Math.floor(random() * 30_000_000);
+      const { min, max } = STAGE_PROBABILITY[stage];
       const probability =
-        index === 1
-          ? 95
-          : stage === "ganho"
-            ? 100
-            : stage === "perdido"
-              ? 0
-              : 10 + Math.floor(random() * 81);
+        index === 1 || isClosed ? max : min + Math.floor(random() * (max - min + 1));
       return {
         id:
           index === 0

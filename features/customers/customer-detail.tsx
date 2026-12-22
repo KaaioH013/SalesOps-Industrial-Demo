@@ -498,7 +498,7 @@ export function CustomerDetail({ customer, showMargin }: CustomerDetailProps) {
                 opp.estimatedValueCents > 0
                   ? formatBRL(opp.estimatedValueCents / 100)
                   : "—",
-                opp.probability > 0 ? `${opp.probability}%` : "—",
+                `${opp.probability}%`,
                 opp.expectedCloseAt
                   ? formatDatePtBR(opp.expectedCloseAt)
                   : "—",

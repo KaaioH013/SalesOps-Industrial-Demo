@@ -206,6 +206,21 @@ describe.each(DATES)("base completa em %s (%s)", (_label, isoDate) => {
     expect(problems).toEqual(Object.fromEntries(Object.keys(problems).map((key) => [key, 0])));
   });
 
+  it("probabilidade cresce com o estágio e varia dentro dele", () => {
+    const probabilities = (stage: string) =>
+      rows.opportunities.filter((o) => o.stage === stage).map((o) => o.probability);
+    let previousMax = 0;
+    for (const stage of ["novo", "qualificacao", "diagnostico", "proposta", "negociacao"]) {
+      const values = probabilities(stage);
+      expect(new Set(values).size, stage).toBeGreaterThanOrEqual(5);
+      expect(Math.min(...values), stage).toBeGreaterThan(previousMax);
+      previousMax = Math.max(...values);
+    }
+    expect(previousMax).toBeLessThan(100);
+    expect(new Set(probabilities("ganho"))).toEqual(new Set([100]));
+    expect(new Set(probabilities("perdido"))).toEqual(new Set([0]));
+  });
+
   it("negócio ganho tem pedido do mesmo cliente e do mesmo valor", () => {
     const valid = rows.orders.filter((order) => order.status !== "cancelled");
     const items = (list: Array<{ productId: string; quantity: number; totalCents: number }>) =>

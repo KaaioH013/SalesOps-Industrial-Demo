@@ -6,6 +6,7 @@ import {
   opportunityPriorities,
   opportunityStages,
 } from "@/db/schema/enums";
+import { isClosedStage, STAGE_PROBABILITY } from "@/lib/analytics/stage-probability";
 import { parseBrazilDateTime } from "@/lib/dates";
 
 const dateString = (parse: (value: string) => Date) =>
@@ -45,33 +46,51 @@ export const createActivitySchema = z.object({
   scheduledAt: requiredInstant,
 });
 
-export const createOpportunitySchema = z.object({
-  customerId: z.string().trim().min(1, "Cliente é obrigatório"),
-  title: z
-    .string()
-    .trim()
-    .min(1, "Título é obrigatório")
-    .max(200, "Use no máximo 200 caracteres"),
-  stage: z.enum(opportunityStages).default("novo"),
-  source: z
-    .string()
-    .trim()
-    .max(100, "Use no máximo 100 caracteres")
-    .optional()
-    .transform((value) => value || undefined),
-  estimatedValueCents: z
-    .number()
-    .int("Informe um valor válido")
-    .min(0, "O valor não pode ser negativo"),
-  probability: z
-    .number()
-    .int("Informe uma probabilidade válida")
-    .min(0, "A probabilidade mínima é 0")
-    .max(100, "A probabilidade máxima é 100"),
-  expectedCloseAt: optionalDate,
-  priority: z.enum(opportunityPriorities).default("medium"),
-  nextStep: optionalText,
-});
+export const createOpportunitySchema = z
+  .object({
+    customerId: z.string().trim().min(1, "Cliente é obrigatório"),
+    title: z
+      .string()
+      .trim()
+      .min(1, "Título é obrigatório")
+      .max(200, "Use no máximo 200 caracteres"),
+    stage: z.enum(opportunityStages).default("novo"),
+    source: z
+      .string()
+      .trim()
+      .max(100, "Use no máximo 100 caracteres")
+      .optional()
+      .transform((value) => value || undefined),
+    estimatedValueCents: z
+      .number()
+      .int("Informe um valor válido")
+      .min(0, "O valor não pode ser negativo"),
+    probability: z
+      .number()
+      .int("Informe uma probabilidade válida")
+      .min(0, "A probabilidade mínima é 0")
+      .max(100, "A probabilidade máxima é 100"),
+    expectedCloseAt: optionalDate,
+    priority: z.enum(opportunityPriorities).default("medium"),
+    nextStep: optionalText,
+  })
+  .superRefine(({ stage, probability }, context) => {
+    const { min, max } = STAGE_PROBABILITY[stage];
+    if (probability < min || probability > max) {
+      context.addIssue({
+        code: "custom",
+        path: ["probability"],
+        message:
+          min === max
+            ? `Neste estágio, a probabilidade é ${min}%`
+            : `Neste estágio, use de ${min}% a ${max}%`,
+      });
+    }
+  })
+  .transform((data) => ({
+    ...data,
+    nextStep: isClosedStage(data.stage) ? undefined : data.nextStep,
+  }));
 
 export type CreateActivityInput = z.input<typeof createActivitySchema>;
 export type CreateOpportunityInput = z.input<typeof createOpportunitySchema>;
