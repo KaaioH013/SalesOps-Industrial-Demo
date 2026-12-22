@@ -10,7 +10,7 @@ import type { OpportunityDetail } from "@/db/queries/opportunities";
 import { opportunityStages, type OpportunityStage } from "@/db/schema/enums";
 import { moveOpportunityStage, updateOpportunityNextStep } from "@/features/pipeline/actions";
 import { formatBRL } from "@/lib/formatters/currency";
-import { formatDatePtBR } from "@/lib/formatters/date";
+import { formatDatePtBR, formatInstantPtBR } from "@/lib/formatters/date";
 import { cn } from "@/lib/utils";
 
 const STAGE_LABELS: Record<OpportunityStage, string> = {
@@ -252,7 +252,7 @@ export function OpportunityDetailView({
             <p className="mt-3 text-xs text-slate-500">
               Última atividade:{" "}
               {opportunity.lastActivityAt
-                ? formatDatePtBR(opportunity.lastActivityAt)
+                ? formatInstantPtBR(opportunity.lastActivityAt)
                 : "Nenhuma registrada"}
             </p>
           </SectionCard>
@@ -366,7 +366,7 @@ export function OpportunityDetailView({
                   >
                     <span className="absolute -left-[5px] top-1.5 size-2 rounded-full bg-slate-400" />
                     <p className="text-xs text-slate-500">
-                      {formatDatePtBR(item.occurredAt)}
+                      {formatInstantPtBR(item.occurredAt)}
                     </p>
                     {item.kind === "activity" ? (
                       <>
@@ -434,13 +434,13 @@ export function OpportunityDetailView({
                   Estágio desde
                 </dt>
                 <dd className="mt-1 text-slate-800">
-                  {formatDatePtBR(opportunity.stageChangedAt)}
+                  {formatInstantPtBR(opportunity.stageChangedAt)}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs font-medium text-slate-500">Criada em</dt>
                 <dd className="mt-1 text-slate-800">
-                  {formatDatePtBR(opportunity.createdAt)}
+                  {formatInstantPtBR(opportunity.createdAt)}
                 </dd>
               </div>
               {opportunity.closedAt ? (
@@ -449,7 +449,7 @@ export function OpportunityDetailView({
                     Fechada em
                   </dt>
                   <dd className="mt-1 text-slate-800">
-                    {formatDatePtBR(opportunity.closedAt)}
+                    {formatInstantPtBR(opportunity.closedAt)}
                   </dd>
                 </div>
               ) : null}

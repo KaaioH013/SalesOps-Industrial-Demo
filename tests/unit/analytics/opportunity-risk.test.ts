@@ -35,6 +35,14 @@ describe("daysSinceActivity", () => {
     const now = new Date("2026-01-20T00:00:00Z");
     expect(daysSinceActivity(lastActivityAt, now)).toBe(19);
   });
+
+  it("conta dias do calendário brasileiro, como as datas exibidas", () => {
+    // Exibido como 03/12 e 22/12: são 19 dias, embora tenham passado 18 dias e 18 horas.
+    const lastActivityAt = new Date("2026-12-03T18:00:00Z");
+    expect(daysSinceActivity(lastActivityAt, new Date("2026-12-22T12:00:00Z"))).toBe(19);
+    // 22h em São Paulo ainda é o mesmo dia.
+    expect(daysSinceActivity(lastActivityAt, new Date("2026-12-23T01:00:00Z"))).toBe(19);
+  });
 });
 
 describe("stalenessLevel", () => {

@@ -1,5 +1,7 @@
 import { and, asc, desc, eq, ne, type SQL } from "drizzle-orm";
 
+import { brazilDay } from "@/lib/dates";
+
 import { getDb } from "../client";
 import {
   customers,
@@ -94,9 +96,10 @@ function customerScopeConditions(
 
 function resolvePeriod(from?: Date, to?: Date) {
   const end = to ?? new Date();
+  const lastDay = brazilDay(end);
   const start =
     from ??
-    new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 11, 1));
+    new Date(Date.UTC(lastDay.getUTCFullYear(), lastDay.getUTCMonth() - 11, 1));
   return { from: start, to: end };
 }
 

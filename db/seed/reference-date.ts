@@ -1,8 +1,12 @@
-/** A calendar day in UTC, injected in tests or reproducible local captures. */
+import { brazilDay } from "../../lib/dates";
+
+/**
+ * Dia-base da carga, como data pura: hoje no Brasil, `DEMO_SEED_DATE`
+ * (AAAA-MM-DD) ou a data injetada pelos testes.
+ */
 export function resolveSeedDate(reference?: Date) {
-  const raw = reference ?? (process.env.DEMO_SEED_DATE
-    ? new Date(process.env.DEMO_SEED_DATE + "T00:00:00Z")
-    : new Date());
+  const fixed = process.env.DEMO_SEED_DATE;
+  const raw = !reference && fixed ? new Date(`${fixed}T00:00:00Z`) : reference ?? new Date();
   if (Number.isNaN(raw.getTime())) throw new Error("Invalid DEMO_SEED_DATE (use YYYY-MM-DD)");
-  return new Date(Date.UTC(raw.getUTCFullYear(), raw.getUTCMonth(), raw.getUTCDate()));
+  return !reference && fixed ? raw : brazilDay(raw);
 }

@@ -14,7 +14,7 @@ import type {
   QuoteStatus,
 } from "@/db/schema/enums";
 import { formatBRL } from "@/lib/formatters/currency";
-import { formatDatePtBR } from "@/lib/formatters/date";
+import { formatDatePtBR, formatInstantPtBR } from "@/lib/formatters/date";
 import { formatPercent } from "@/lib/formatters/percent";
 import { cn } from "@/lib/utils";
 
@@ -466,7 +466,7 @@ export function CustomerDetail({ customer, showMargin }: CustomerDetailProps) {
                   <span key="number" className="font-medium text-slate-900">
                     {quote.number}
                   </span>,
-                  formatDatePtBR(quote.createdAt),
+                  formatInstantPtBR(quote.createdAt),
                   formatDatePtBR(quote.validUntil),
                   QUOTE_STATUS_LABELS[quote.status],
                   quote.totalCents > 0
@@ -517,7 +517,7 @@ export function CustomerDetail({ customer, showMargin }: CustomerDetailProps) {
                 </span>,
                 ACTIVITY_TYPE_LABELS[activity.type],
                 ACTIVITY_STATUS_LABELS[activity.status],
-                formatDatePtBR(activity.scheduledAt),
+                formatInstantPtBR(activity.scheduledAt),
               ])}
             />
           </SectionCard>

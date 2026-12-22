@@ -6,18 +6,22 @@ import {
   opportunityPriorities,
   opportunityStages,
 } from "@/db/schema/enums";
+import { parseBrazilDateTime } from "@/lib/dates";
 
-const dateString = z
-  .string()
-  .trim()
-  .min(1, "Informe a data")
-  .refine((value) => !Number.isNaN(Date.parse(value)), "Data inválida")
-  .transform((value) => new Date(value));
+const dateString = (parse: (value: string) => Date) =>
+  z
+    .string()
+    .trim()
+    .min(1, "Informe a data")
+    .refine((value) => !Number.isNaN(parse(value).getTime()), "Data inválida")
+    .transform(parse);
 
-const requiredDate = z.union([z.date(), dateString]);
+// O campo datetime-local não informa fuso: o horário digitado é o do Brasil.
+const requiredInstant = z.union([z.date(), dateString(parseBrazilDateTime)]);
 
+// O campo date envia só o dia, lido como meia-noite UTC.
 const optionalDate = z
-  .union([requiredDate, z.literal("")])
+  .union([z.date(), dateString((value) => new Date(value)), z.literal("")])
   .optional()
   .transform((value) => (value === "" ? undefined : value));
 
@@ -38,7 +42,7 @@ export const createActivitySchema = z.object({
     .min(1, "Assunto é obrigatório")
     .max(200, "Use no máximo 200 caracteres"),
   description: optionalText,
-  scheduledAt: requiredDate,
+  scheduledAt: requiredInstant,
 });
 
 export const createOpportunitySchema = z.object({

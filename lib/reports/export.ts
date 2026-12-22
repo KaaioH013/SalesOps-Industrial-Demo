@@ -1,4 +1,5 @@
 import type { ReportResult } from "@/db/queries/reports";
+import { brazilDay } from "@/lib/dates";
 import { formatBRL } from "@/lib/formatters/currency";
 import { formatDatePtBR } from "@/lib/formatters/date";
 import { formatPercent } from "@/lib/formatters/percent";
@@ -123,6 +124,6 @@ export function buildReportCsv(result: ReportResult, role: Role): string {
 }
 
 export function reportExportFilename(type: ReportResult["type"]) {
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = brazilDay(new Date()).toISOString().slice(0, 10);
   return `relatorio-${type}-${stamp}.csv`;
 }

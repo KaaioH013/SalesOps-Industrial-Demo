@@ -1,5 +1,7 @@
 import { and, asc, eq, ne, type SQL } from "drizzle-orm";
 
+import { brazilDay } from "@/lib/dates";
+
 import { getDb } from "../client";
 import {
   alerts,
@@ -181,7 +183,7 @@ function monthKeys(from: Date, to: Date): string[] {
   const cursor = new Date(
     Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), 1),
   );
-  const last = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), 1));
+  const last = brazilDay(to);
 
   while (cursor <= last) {
     periods.push(monthKey(cursor));
@@ -447,9 +449,10 @@ export function aggregateDashboardRows({
 
 function resolvePeriod(from?: Date, to?: Date) {
   const end = to ?? new Date();
+  const lastDay = brazilDay(end);
   const start =
     from ??
-    new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 11, 1));
+    new Date(Date.UTC(lastDay.getUTCFullYear(), lastDay.getUTCMonth() - 11, 1));
   return { from: start, to: end };
 }
 

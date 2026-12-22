@@ -23,6 +23,37 @@ describe("createActivitySchema", () => {
     expect(result.scheduledAt).toBeInstanceOf(Date);
   });
 
+  it.each(["UTC", "America/Sao_Paulo", "Asia/Tokyo"])(
+    "grava o horário digitado como horário do Brasil (processo em %s)",
+    (timeZone) => {
+      const previous = process.env.TZ;
+      process.env.TZ = timeZone;
+      try {
+        const { scheduledAt } = createActivitySchema.parse({
+          customerId: "customer-1",
+          type: "ligacao",
+          subject: "Ligação à noite",
+          scheduledAt: "2026-12-28T22:00",
+        });
+        expect(scheduledAt.toISOString()).toBe("2026-12-29T01:00:00.000Z");
+      } finally {
+        if (previous === undefined) delete process.env.TZ;
+        else process.env.TZ = previous;
+      }
+    },
+  );
+
+  it.each(["", "2026-13-01T10:00", "amanhã"])("recusa a data %j", (scheduledAt) => {
+    expect(
+      createActivitySchema.safeParse({
+        customerId: "customer-1",
+        type: "ligacao",
+        subject: "Ligação",
+        scheduledAt,
+      }).success,
+    ).toBe(false);
+  });
+
   it("rejeita tipo inválido e assunto vazio", () => {
     expect(() =>
       createActivitySchema.parse({
@@ -53,7 +84,8 @@ describe("createOpportunitySchema", () => {
       probability: 40,
       priority: "medium",
     });
-    expect(result.expectedCloseAt).toBeInstanceOf(Date);
+    // Data pura: o dia escolhido, sem horário nem fuso.
+    expect(result.expectedCloseAt?.toISOString()).toBe("2026-10-01T00:00:00.000Z");
   });
 
   it("rejeita probabilidade e valor fora dos limites", () => {

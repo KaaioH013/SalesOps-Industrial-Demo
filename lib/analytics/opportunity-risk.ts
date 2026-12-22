@@ -1,6 +1,7 @@
 import { differenceInDays } from "date-fns";
 import { ATTENTION_DAYS, CRITICAL_DAYS } from "@/lib/analytics/alert-thresholds";
 import { weightedPipelineValue } from "@/lib/analytics/pipeline";
+import { brazilDaysBetween } from "@/lib/dates";
 
 export { weightedPipelineValue as weightedValue };
 
@@ -11,14 +12,14 @@ export function daysBetween(a: Date, b: Date): number {
 }
 
 export function daysInStage(stageEnteredAt: Date, now: Date = new Date()): number {
-  return differenceInDays(now, stageEnteredAt);
+  return brazilDaysBetween(stageEnteredAt, now);
 }
 
 export function daysSinceActivity(
   lastActivityAt: Date,
   now: Date = new Date(),
 ): number {
-  return differenceInDays(now, lastActivityAt);
+  return brazilDaysBetween(lastActivityAt, now);
 }
 
 export function stalenessLevel(daysSinceActivityCount: number): StalenessLevel {

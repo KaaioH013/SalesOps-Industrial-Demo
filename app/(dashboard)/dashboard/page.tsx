@@ -4,6 +4,7 @@ import {
 } from "@/db/queries/dashboard";
 import { DashboardWidgets } from "@/features/dashboard/dashboard-widgets";
 import { auth } from "@/lib/auth/auth";
+import { brazilDay } from "@/lib/dates";
 
 type DashboardPageProps = {
   searchParams: Promise<{
@@ -27,13 +28,14 @@ const selectClassName =
 function resolvePeriod(value: string | undefined) {
   const selected = PERIODS.find((period) => period.value === value) ?? PERIODS[2];
   const to = new Date();
+  const today = brazilDay(to);
   const from =
     selected.value === "ytd"
-      ? new Date(Date.UTC(to.getUTCFullYear(), 0, 1))
+      ? new Date(Date.UTC(today.getUTCFullYear(), 0, 1))
       : new Date(
           Date.UTC(
-            to.getUTCFullYear(),
-            to.getUTCMonth() - selected.months + 1,
+            today.getUTCFullYear(),
+            today.getUTCMonth() - selected.months + 1,
             1,
           ),
         );

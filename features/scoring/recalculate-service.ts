@@ -14,15 +14,16 @@ import {
 } from "@/db/schema";
 import { buildOpportunityStalenessAlert, buildQuoteMarginAlert } from "@/lib/analytics/alerts";
 import { exponentialSmoothingForecast } from "@/lib/analytics/forecast";
+import { daysSinceActivity } from "@/lib/analytics/opportunity-risk";
 import { calculateRfmScore } from "@/lib/analytics/rfm";
 import { averagePurchaseInterval, calculateRepurchaseScore } from "@/lib/analytics/repurchase";
 import { computePriorityScore } from "@/lib/analytics/scoring";
+import { brazilDay, DAY_MS } from "@/lib/dates";
 import {
   releaseLock,
   tryAcquireLock,
 } from "@/lib/security/rate-limit";
 
-const DAY_MS = 86_400_000;
 const SCORE_LOCK_TTL_MS = 120_000;
 const GENERATED_ALERT_TYPES = ["quote_margin", "opportunity_staleness"];
 const OPEN_OPPORTUNITY_STAGES = [
@@ -38,7 +39,8 @@ function monthKey(date: Date) {
 }
 
 function nextMonthPeriod(now: Date) {
-  return monthKey(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)));
+  const today = brazilDay(now);
+  return monthKey(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1)));
 }
 
 export async function recalculateOrganizationScores(organizationId: string, now = new Date()) {
@@ -120,7 +122,7 @@ async function runRecalculateOrganizationScores(organizationId: string, now = ne
       customer.lastPurchaseAt,
     );
     const daysSinceLastPurchase = latestPurchase
-      ? Math.max(0, Math.floor((now.getTime() - latestPurchase.getTime()) / DAY_MS))
+      ? Math.max(0, Math.floor((brazilDay(now).getTime() - latestPurchase.getTime()) / DAY_MS))
       : null;
     const revenueCents = customerOrders.reduce((sum, order) => sum + order.revenueCents, 0);
     const rfm = calculateRfmScore({
@@ -172,10 +174,7 @@ async function runRecalculateOrganizationScores(organizationId: string, now = ne
           title: opportunity.title,
           customerId: opportunity.customerId,
           daysSinceActivity: opportunity.lastActivityAt
-            ? Math.max(
-                0,
-                Math.floor((now.getTime() - opportunity.lastActivityAt.getTime()) / DAY_MS),
-              )
+            ? Math.max(0, daysSinceActivity(opportunity.lastActivityAt, now))
             : null,
         }),
       )
